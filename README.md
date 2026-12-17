@@ -8,10 +8,10 @@ Es una PWA: se instala en el móvil y funciona sin conexión. Sin cuentas, sin a
 
 ## Qué hace
 
-- Tocas la pantalla y suma una pieza. También hay botones de +2, +4 y +8 para los platos, y deshacer.
+- Tocas la pantalla y suma una pieza. Si te equivocas, deshacer.
 - El color sube con cada pieza hasta la línea de tu récord. Si la pasas, se llena entera.
 - Historial con la fecha y la cantidad de cada día. El récord sale más grande y en color.
-- Puedes separar por tipo (nigiri, maki, sashimi…) y apuntar restaurante, precio y una nota. Con el precio te dice a cuánto te ha salido la pieza.
+- Puedes apuntar restaurante, precio y una nota. Con el precio te dice a cuánto te ha salido la pieza.
 - Mesa en directo: creas una, los demás entran con el QR o el código, y veis el ranking al momento. También se puede añadir a alguien sin móvil.
 - Sortear la última pieza, para cuando queda una y nadie se decide.
 - Logros, estadísticas y una imagen para compartir.
@@ -39,7 +39,10 @@ Hace falta Node 22 o más.
 npm install
 npm run dev    # http://localhost:4173
 npm test
+npm run e2e    # con npm run dev en marcha; prueba en Chrome y Safari (WebKit)
 ```
+
+Para las pruebas de punta a punta hace falta Chrome instalado y, la primera vez, `npx playwright install webkit`.
 
 Está en Vercel, y cada vez que subo un cambio a GitHub se actualiza sola.
 

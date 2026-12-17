@@ -90,13 +90,31 @@ function snapshotMesa() {
 }
 
 function closeOldRoom() {
-  if (state.room && state.room.day !== today) {
+  const room = state.room;
+  if (room && room.day !== today) {
     state.room = null;
     online = false;
     mesa.stop();
+    lastLook(room);
     return true;
   }
   return false;
+}
+
+// Lo último que sepa el servidor de esa mesa es lo que queda en el historial de su
+// día: si alguien siguió comiendo cuando este móvil ya estaba guardado, cuenta.
+async function lastLook(room) {
+  let players;
+  try {
+    players = await mesa.send(room.code, room.players);
+  } catch {
+    return; // sin cobertura se queda lo que se vio
+  }
+  if (saveFailed || !state.days[room.day]) return;
+  const fresh = L.mergePlayers(room.players, players.filter((p) => p && Number(p.v) >= L.dayStart(room.day)));
+  L.saveMesa(state, { ...room, players: fresh });
+  save();
+  if (tab === "historial") renderHistory();
 }
 
 // Si cambia el día con la app abierta, empieza uno nuevo
@@ -204,7 +222,7 @@ function addPieces(n) {
   const best = L.record(state, today);
   const before = L.dayTotal(state, today);
   const doneBefore = new Set(L.badges(state, today).filter((b) => b.done).map((b) => b.id));
-  const added = L.add(state, today, state.type, n);
+  const added = L.add(state, today, n);
   if (!added) {
     toast(`El máximo son ${L.MAX_DAY} piezas al día.`);
     return;
@@ -213,7 +231,6 @@ function addPieces(n) {
   pushMe();
   save();
   renderCounter();
-  renderTypes();
   bump();
   const isNew = best > 0 && before <= best && now > best;
   vibrate(isNew ? [30, 50, 30, 50, 90] : 15);
@@ -236,9 +253,8 @@ function undoLast() {
   pushMe();
   save();
   renderCounter();
-  renderTypes();
   vibrate(10);
-  say(`Quitadas ${out}. Llevas ${piezas(L.mealCount(state, today))}`);
+  say(`${out === 1 ? "Quitada una" : `Quitadas ${out}`}. Llevas ${piezas(L.mealCount(state, today))}`);
 }
 
 /* ---------- He acabado ---------- */
@@ -373,7 +389,7 @@ function renderCounter() {
   else hint.push("Nuevo récord");
   if (n > now) hint.push(`${n} hoy`);
 
-  for (const id of ["stage", "types", "pad", "finish"]) $(id).hidden = done;
+  for (const id of ["stage", "pad"]) $(id).hidden = done;
   $("ended").hidden = !done;
   $(done ? "ended-count" : "count").textContent = now;
   $(done ? "ended-hint" : "hint").textContent = hint.join(" · ");
@@ -385,10 +401,7 @@ function renderCounter() {
   $("mark").hidden = done || !best || n > best;
   $("mark-label").textContent = `Récord ${best}`;
 
-  if ($("plate").dataset.type !== state.type) {
-    $("plate").innerHTML = art(state.type);
-    $("plate").dataset.type = state.type;
-  }
+  if (!$("plate").firstChild) $("plate").innerHTML = art("pieza");
   $("undo").disabled = !now;
   $("finish").disabled = !now;
   renderMesaPill();
@@ -404,33 +417,6 @@ function renderMesaPill() {
     pill.textContent = `${me.pos}º de ${list.length}`;
     pill.setAttribute("aria-label", `Vas ${me.pos}º de ${list.length} en la mesa. Ver mesa`);
   }
-}
-
-function renderTypes() {
-  const box = $("types");
-  if (!box.children.length) {
-    box.innerHTML = L.TYPES.map(
-      (t) =>
-        `<button class="chip" data-act="type" data-id="${t.id}"><span class="dot">${art(t.id, 28)}</span><span>${t.name}</span><b></b></button>`
-    ).join("");
-  }
-  for (const chip of box.children) {
-    const n = L.mealCount(state, today, chip.dataset.id);
-    chip.setAttribute("aria-pressed", String(chip.dataset.id === state.type));
-    chip.lastElementChild.textContent = n || "";
-    chip.lastElementChild.hidden = !n;
-  }
-}
-
-// Que el tipo elegido se vea entero
-function showType() {
-  const box = $("types");
-  const chip = box.querySelector('[aria-pressed="true"]');
-  if (!chip) return;
-  const start = chip.offsetLeft - 20;
-  const end = chip.offsetLeft + chip.offsetWidth + 20;
-  if (start < box.scrollLeft) box.scrollLeft = start;
-  else if (end > box.scrollLeft + box.clientWidth) box.scrollLeft = end - box.clientWidth;
 }
 
 /* ---------- Historial ---------- */
@@ -456,7 +442,6 @@ function renderHistory() {
     ["Total", num(s.total)],
     ["Días", s.days]
   ];
-  if (s.fav) cells.push(["Favorito", s.fav]);
   if (s.perPiece) cells.push(["Por pieza", `${num(s.perPiece, 2)} €`]);
   html += `<dl class="numbers">${cells
     .map(([k, v]) => `<div><dt>${k}</dt><dd${typeof v === "string" && !/^[\d.,]+$/.test(v) ? ' class="txt"' : ""}>${esc(v)}</dd></div>`)
@@ -825,7 +810,6 @@ function openDay(key) {
       <button data-act="plus-one" aria-label="Sumar una">${ICON.plus}</button>
     </div>
     <p class="tagline" id="day-tag"></p>
-    <ul class="breakdown" id="day-types"></ul>
     ${
       day.mesa.length > 1
         ? `<ul class="breakdown" aria-label="Mesa"><li>Mesa:</li>${day.mesa.map((p) => `<li>${esc(p.name)} <b>${p.n}</b></li>`).join("")}</ul>`
@@ -847,10 +831,10 @@ function openDay(key) {
   const current = () => L.ensureDay(state, key);
 
   // Cada corrección parte de cómo estaba el día al abrir. Si no, al escribir «26»
-  // el «2» de en medio se llevaría por delante los tipos y la comida de ahora.
+  // el «2» de en medio se llevaría por delante la comida de ahora.
   const snapshot = () => structuredClone({ types: current().types, undo: state.undo, meal: state.meal });
   const signature = () =>
-    JSON.stringify([L.TYPES.map((t) => current().types[t.id] || 0), key === today ? [L.mealCount(state, key), L.meal(state, key).done] : 0]);
+    JSON.stringify([L.total(current()), key === today ? [L.mealCount(state, key), L.meal(state, key).done] : 0]);
   let start = snapshot();
   let known = signature();
   function setDay(n) {
@@ -888,7 +872,6 @@ function openDay(key) {
       pushMe();
       save();
       renderCounter();
-      renderTypes();
     }
     paint();
     prepare();
@@ -904,11 +887,6 @@ function openDay(key) {
     else if (n) tag = `A ${piezas(best - n)} del récord`;
     if (n && d.price) tag += ` · ${num(d.price / n, 2)} € por pieza`;
     dlg.querySelector("#day-tag").textContent = tag;
-    const types = L.TYPES.filter((t) => d.types[t.id]);
-    dlg.querySelector("#day-types").innerHTML =
-      types.length > 1 || (types[0] && types[0].id !== "pieza")
-        ? types.map((t) => `<li>${t.id === "pieza" ? "Sin tipo" : t.name} <b>${d.types[t.id]}</b></li>`).join("")
-        : "";
     dlg.querySelector('[data-act="share"]').disabled = !n;
     dlg.querySelector('[data-act="minus"]').disabled = !n;
     dlg.querySelector('[data-act="plus-one"]').disabled = n >= L.MAX_DAY;
@@ -1330,8 +1308,6 @@ function route() {
   }
   if (tab === "contar") {
     renderCounter();
-    renderTypes();
-    showType();
   } else if (tab === "historial") renderHistory();
   else {
     renderMesa();
@@ -1342,7 +1318,6 @@ function route() {
 
 function renderAll() {
   renderCounter();
-  renderTypes();
   if (tab === "historial") renderHistory();
   if (tab === "mesa") renderMesa();
   updateWake();
@@ -1350,15 +1325,7 @@ function renderAll() {
 
 const ACTIONS = {
   tap: () => addPieces(1),
-  plus: (b) => addPieces(Number(b.dataset.n)),
   undo: undoLast,
-  type(b) {
-    state.type = b.dataset.id;
-    save();
-    renderCounter();
-    renderTypes();
-    showType();
-  },
   finish: finishMeal,
   "resume-meal": resumeMeal,
   "new-meal": newMeal,

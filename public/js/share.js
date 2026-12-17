@@ -1,6 +1,6 @@
 // Tarjeta en imagen para mandar por WhatsApp, Instagram…
 
-import { TYPES, total, formatDay } from "./logic.js";
+import { total, formatDay } from "./logic.js";
 import { art } from "./art.js";
 
 const W = 1080;
@@ -33,8 +33,7 @@ export async function makeCard({ key, today, day, isRecord }) {
   } catch {
     /* se dibuja con la fuente del sistema */
   }
-  const types = TYPES.filter((t) => day.types[t.id]).sort((a, b) => day.types[b.id] - day.types[a.id]);
-  const img = await loadArt(types[0] ? types[0].id : "pieza");
+  const img = await loadArt("pieza");
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -76,18 +75,11 @@ export async function makeCard({ key, today, day, isRecord }) {
     ctx.fillText("Récord", W / 2, 1077);
   }
 
-  const named = types.filter((t) => t.id !== "pieza");
-  let y = 1185;
-  if (named.length) {
-    const parts = named.slice(0, 4).map((t) => `${day.types[t.id]} ${t.name.toLowerCase()}`);
-    drawFit(ctx, parts.join("  ·  "), y, 46, 500);
-    y += 72;
-  }
   const extra = [];
   if (day.place) extra.push(day.place);
   const friends = day.mesa.filter((p) => !p.me).map((p) => p.name);
   if (friends.length) extra.push(`con ${friends.slice(0, 4).join(", ")}${friends.length > 4 ? "…" : ""}`);
-  if (extra.length) drawFit(ctx, extra.join("  ·  "), y, 46, 500);
+  if (extra.length) drawFit(ctx, extra.join("  ·  "), 1185, 46, 500);
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("no se ha podido crear la imagen");

@@ -7,6 +7,10 @@ import { isCode, mergePlayers } from "../public/js/logic.js";
 const TTL = 14 * 60 * 60;
 const MAX_BODY = 16 * 1024;
 const MAX_ROOMS = 500;
+// Una versión es la hora del cambio. Se recorta a una hora en el futuro: un móvil con
+// el reloj adelantado sigue funcionando (cada cambio suyo sigue siendo más nuevo que
+// el anterior), pero nadie puede mandar una versión enorme que tape para siempre a otro.
+const MAX_AHEAD = 60 * 60 * 1000;
 
 // Respaldo en memoria por si la caché de Vercel falla o va con retraso
 const memory = new Map();
@@ -17,14 +21,15 @@ function remember(code, players) {
   if (memory.size > MAX_ROOMS) memory.delete(memory.keys().next().value);
 }
 
+// Devuelve { players, at } (at = último cambio) o null
 function recall(code) {
   const room = memory.get(code);
-  if (!room) return [];
+  if (!room) return null;
   if (Date.now() - room.at > TTL * 1000) {
     memory.delete(code);
-    return [];
+    return null;
   }
-  return room.players;
+  return room;
 }
 
 function reply(status, data) {
@@ -44,7 +49,9 @@ export async function POST(request) {
     return reply(400, { error: "json no válido" });
   }
   if (!body || !isCode(body.code)) return reply(400, { error: "código no válido" });
-  const incoming = mergePlayers([], Array.isArray(body.players) ? body.players.slice(0, 60) : []);
+  const limit = Date.now() + MAX_AHEAD;
+  const capped = (p) => (p && typeof p === "object" && Number(p.v) > limit ? { ...p, v: limit } : p);
+  const incoming = mergePlayers([], Array.isArray(body.players) ? body.players.slice(0, 60).map(capped) : []);
 
   const key = "mesa:" + body.code;
   let cache = null;
@@ -57,15 +64,19 @@ export async function POST(request) {
     console.error("cache get", err);
   }
 
-  const merged = mergePlayers(mergePlayers(stored, recall(body.code)), incoming);
-  if (merged.length) {
-    remember(body.code, merged);
-    if (cache && JSON.stringify(merged) !== JSON.stringify(stored)) {
-      try {
-        await cache.set(key, merged, { ttl: TTL, name: "mesa" });
-      } catch (err) {
-        console.error("cache set", err);
-      }
+  // Solo un cambio de verdad alarga la vida de la mesa: leerla no
+  const mem = recall(body.code);
+  const known = mergePlayers(stored, mem ? mem.players : []);
+  const merged = mergePlayers(known, incoming);
+  const changed = JSON.stringify(merged) !== JSON.stringify(known);
+  if (merged.length && changed) remember(body.code, merged);
+  if (cache && merged.length && JSON.stringify(merged) !== JSON.stringify(stored)) {
+    // Si se recupera de memoria, solo vive lo que le quedaba
+    const ttl = changed || !mem ? TTL : Math.max(1, Math.ceil(TTL - (Date.now() - mem.at) / 1000));
+    try {
+      await cache.set(key, merged, { ttl, name: "mesa" });
+    } catch (err) {
+      console.error("cache set", err);
     }
   }
   return reply(200, { players: merged });

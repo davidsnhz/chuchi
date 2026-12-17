@@ -220,9 +220,7 @@ p {
 
 .view > .top,
 .view > .stage,
-.view > .types,
 .view > .pad,
-.view > .finish,
 .view > .ended {
   position: relative;
   z-index: 1;
@@ -341,80 +339,21 @@ p {
   70% { transform: scale(0.95, 1.07); }
 }
 
-.types {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  padding: 4px 20px 12px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.types::-webkit-scrollbar {
-  display: none;
-}
-
-.chip,
-.types * {
-  touch-action: pan-x;
-}
-
-.chip {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px 0 5px;
-  border-radius: 22px;
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.chip .dot {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #13201b;
-}
-
-.chip .dot svg {
-  width: 28px;
-  height: 28px;
-}
-
-.chip[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
-  font-weight: 700;
-}
-
-.chip b {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
+/* Deshacer a la izquierda y «He acabado» ocupando el resto */
 .pad {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 72px 1fr;
   gap: 8px;
-  padding: 0 20px 8px;
+  padding: 0 20px 14px;
 }
 
-.view > .finish {
-  flex: none;
-  width: calc(100% - 40px);
-  min-height: 52px;
-  margin: 0 20px 14px;
+.pad .finish {
+  min-height: 60px;
 }
 
 /* Sin piezas no se puede acabar, pero el hueco no cambia */
-.view > .finish:disabled {
+.pad .finish:disabled {
   opacity: 0.25;
 }
 
@@ -452,7 +391,6 @@ p {
 }
 
 .pad-btn:active:not(:disabled),
-.chip:active,
 .pill:active {
   transform: scale(0.96);
 }
@@ -1278,12 +1216,13 @@ p {
   .count {
     font-size: min(34vw, 15.5dvh);
   }
-  .pad-btn {
+  .pad-btn,
+  .pad .finish {
     height: 52px;
+    min-height: 52px;
   }
-  .view > .finish {
-    min-height: 48px;
-    margin-bottom: 12px;
+  .pad {
+    padding-bottom: 12px;
   }
   .stage {
     padding-top: 30px;
@@ -1301,12 +1240,13 @@ p {
     margin-bottom: 8px;
     font-size: 16px;
   }
-  .pad-btn {
+  .pad-btn,
+  .pad .finish {
     height: 46px;
+    min-height: 46px;
   }
-  .view > .finish {
-    min-height: 44px;
-    margin-bottom: 10px;
+  .pad {
+    padding-bottom: 10px;
   }
   .ended .btn {
     min-height: 46px;
@@ -1333,27 +1273,19 @@ p {
   .hint {
     margin: 0;
   }
-  .types {
-    padding-bottom: 6px;
-  }
   .pad {
     padding-bottom: 6px;
   }
-  .pad-btn {
+  .pad-btn,
+  .pad .finish {
     height: 38px;
-  }
-  .view > .finish {
     min-height: 38px;
-    margin-bottom: 6px;
   }
   .top {
     padding-top: 2px;
   }
   .tabs a {
     padding: 6px 0;
-  }
-  .chip {
-    min-height: 40px;
   }
 }
 

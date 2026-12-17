@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "e2e": "node scripts/e2e.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@vercel/functions": "^3.11.3"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

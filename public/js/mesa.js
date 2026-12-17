@@ -1,11 +1,15 @@
 // Sincronización de la mesa. Primero se guarda en el móvil y luego se comparte,
 // así que sin cobertura se puede seguir contando.
 
-import { mergePlayers, newCode, randomId, cleanText, MAX_PLAYERS } from "./logic.js";
+import { mergePlayers, newCode, randomId, cleanText, dayKey, dayStart, MAX_PLAYERS } from "./logic.js";
 
 const API = "/api/mesa";
 
 export class JoinError extends Error {}
+
+// El servidor no sabe de días: quien no ha tocado nada desde que empezó el día de
+// la mesa es de una mesa anterior con el mismo código (un enlace de ayer, por ejemplo)
+const sameDay = (day, players) => players.filter((p) => p && Number(p.v) >= dayStart(day));
 
 export function createMesa({ getRoom, onChange, onStatus, isActive }) {
   let timer = null;
@@ -54,7 +58,7 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
       const now = getRoom();
       if (now && now.code === code) {
         onStatus(true);
-        const merged = mergePlayers(now.players, players);
+        const merged = mergePlayers(now.players, sameDay(now.day, players));
         if (JSON.stringify(merged) !== JSON.stringify(now.players)) {
           now.players = merged;
           onChange();
@@ -93,7 +97,7 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
       } catch {
         throw new JoinError("No hay conexión. Prueba otra vez cuando tengas cobertura.");
       }
-      const clean = mergePlayers([], players);
+      const clean = mergePlayers([], sameDay(dayKey(), players));
       if (!clean.some((p) => !p.left)) {
         throw new JoinError("No encuentro esa mesa. Revisa el código y que quien la creó tenga la app abierta.");
       }

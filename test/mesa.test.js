@@ -37,6 +37,37 @@ test("muchos envíos a la vez no pierden a nadie", async () => {
   assert.equal(r.data.players.length, 20);
 });
 
+test("una versión muy en el futuro no tapa a nadie para siempre", async () => {
+  await post({ code: "EEEE2", players: [player(1, { n: 4, v: Date.now() })] });
+  const r = await post({ code: "EEEE2", players: [player(1, { n: 0, left: true, v: 9e14 })] });
+  const forged = r.data.players[0].v;
+  assert.ok(forged <= Date.now() + 3600e3, "se recorta a una hora");
+  // El siguiente cambio de esa persona (v = el que vio + 1) vuelve a ganar
+  const back = await post({ code: "EEEE2", players: [player(1, { n: 5, v: forged + 1 })] });
+  assert.deepEqual(back.data.players.map((p) => [p.n, p.left]), [[5, false]]);
+});
+
+test("un móvil con el reloj dos horas adelantado sigue en la mesa", async () => {
+  const ahead = Date.now() + 2 * 3600e3;
+  const a = await post({ code: "EEEE3", players: [player(1, { n: 3, v: ahead })] });
+  assert.deepEqual(a.data.players.map((p) => p.n), [3]);
+  const b = await post({ code: "EEEE3", players: [player(1, { n: 4, v: ahead + 5000 })] });
+  assert.deepEqual(b.data.players.map((p) => p.n), [4], "sus cambios siguen entrando en orden");
+});
+
+test("leer la mesa no alarga lo que se guarda", async (t) => {
+  const real = Date.now;
+  let now = real();
+  t.mock.method(Date, "now", () => now);
+  await post({ code: "FFFF2", players: [player(1, { n: 7, v: now })] });
+  for (const h of [5, 10, 13]) {
+    now += (h === 5 ? 5 : h === 10 ? 5 : 3) * 3600e3;
+    assert.equal((await post({ code: "FFFF2", players: [] })).data.players.length, 1, "a las " + h + " h sigue");
+  }
+  now += 2 * 3600e3; // 15 h desde el último cambio
+  assert.deepEqual((await post({ code: "FFFF2", players: [] })).data.players, [], "a las 15 h ya no está");
+});
+
 test("rechaza lo que no vale", async () => {
   assert.equal((await post("{")).status, 400);
   assert.equal((await post("null")).status, 400);
