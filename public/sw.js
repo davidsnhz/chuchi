@@ -2,14 +2,16 @@
  * Acordarse de subir la versión cuando cambie algún archivo.
  */
 
-const CACHE = "chuchi-v6";
+const CACHE = "chuchi-v7";
 
 const ASSETS = [
   "/",
   "/styles.css",
   "/privacidad",
   "/manifest.webmanifest",
-  "/fonts/gabarito.woff2",
+  "/fonts/chuchi-display.woff2",
+  "/fonts/chuchi-texto-500.woff2",
+  "/fonts/chuchi-texto-700.woff2",
   "/js/theme.js",
   "/js/app.js",
   "/js/logic.js",
@@ -17,6 +19,7 @@ const ASSETS = [
   "/js/mesa.js",
   "/js/share.js",
   "/js/qrcode.js",
+  "/icons/favicon-48.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",

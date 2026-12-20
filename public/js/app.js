@@ -1,7 +1,7 @@
 // Chuchi. JS a pelo, sin framework ni build. Todo se guarda en localStorage.
 
 import * as L from "./logic.js";
-import { art, ICON } from "./art.js";
+import { maki, mini, capa, ICON } from "./art.js";
 import { createMesa, JoinError, newRoom, upsert, addGuest } from "./mesa.js";
 import { makeCard, shareCard, saveFile } from "./share.js";
 import qrcode from "./qrcode.js";
@@ -230,9 +230,11 @@ function addPieces(n) {
   const now = before + added;
   pushMe();
   save();
+  // La cara primero, para que renderCounter no la ponga en reposo un instante
+  const isNew = best > 0 && before <= best && now > best;
+  eat(isNew);
   renderCounter();
   bump();
-  const isNew = best > 0 && before <= best && now > best;
   vibrate(isNew ? [30, 50, 30, 50, 90] : 15);
   pop(isNew ? 640 : 420);
   say(piezas(L.mealCount(state, today)));
@@ -252,6 +254,7 @@ function undoLast() {
   if (!out) return;
   pushMe();
   save();
+  react("guino", 450);
   renderCounter();
   vibrate(10);
   say(`${out === 1 ? "Quitada una" : `Quitadas ${out}`}. Llevas ${piezas(L.mealCount(state, today))}`);
@@ -263,7 +266,7 @@ async function finishMeal() {
   checkDay();
   const n = L.mealCount(state, today);
   if (!n || state.meal.done) return;
-  const day = L.formatDay(today, today).toLowerCase();
+  const day = L.formatDay(today, today).toLowerCase().replace(/ /g, "\u00a0");
   const ok = await confirmSheet("¿Has acabado?", `Se guardan ${piezas(n)} en tu historial del ${day}.`, "He acabado", "Seguir comiendo");
   if (!ok) return;
   checkDay();
@@ -358,8 +361,93 @@ function bump() {
   bumpTimer = setTimeout(() => view.classList.remove("bump"), 300);
 }
 
+/* ---------- La mascota ---------- */
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let face = "";
+let faceTimer = null;
+let idle = false; // el temporizador es el de reposo, no el de una reacción
+
+// Cómo está cuando nadie la toca: dormida, con hambre, llena o de récord
+function baseFace() {
+  const n = L.dayTotal(state, today);
+  const best = L.record(state, today);
+  if (!n) return "dormido";
+  if (best && n >= best) return "record";
+  return n >= (best ? Math.max(best * 0.85, 10) : 40) ? "lleno" : "reposo";
+}
+
+function setFace(id) {
+  if (id === face) return;
+  face = id;
+  const plate = $("plate");
+  if (!plate.firstChild) {
+    plate.dataset.cara = id;
+    plate.innerHTML = maki(id, 512);
+    return;
+  }
+  // Si el maki botaba o respiraba, que vuelva a su sitio poco a poco y no de golpe
+  const alto = plate.querySelector(".alto");
+  const was = getComputedStyle(alto).transform;
+  plate.dataset.cara = id;
+  if (!calm() && was !== "none" && getComputedStyle(alto).animationName === "none") {
+    alto.animate([{ transform: was }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(0.3, 1.4, 0.6, 1)" });
+  }
+
+  // La cara nueva aparece encima mientras la vieja se desvanece.
+  // De las que ya había, solo se va fundiendo la que más se ve, desde como esté ahora.
+  const box = plate.querySelector(".cara");
+  const layers = [...box.querySelectorAll(".capa")];
+  const next = capa(id);
+  box.appendChild(next);
+  setTimeout(() => next.classList.remove("entra"), 260);
+  if (!layers.length) return;
+  if (calm()) {
+    for (const g of layers) g.remove();
+    return;
+  }
+  const op = (g) => +getComputedStyle(g).opacity;
+  const out = layers.reduce((a, g) => (op(g) > op(a) ? g : a));
+  for (const g of layers) if (g !== out) g.remove();
+  if (out.classList.contains("sale")) return;
+  out.style.opacity = op(out);
+  for (const part of out.querySelectorAll(".ojos, .boca, .salmon")) part.style.transform = getComputedStyle(part).transform;
+  out.classList.remove("entra");
+  out.classList.add("sale");
+  setTimeout(() => out.remove(), 160);
+}
+
+function rest() {
+  clearTimeout(faceTimer);
+  faceTimer = null;
+  idle = true;
+  setFace(baseFace());
+  // De vez en cuando pide otra o guiña un ojo
+  if (face === "reposo" && !calm()) {
+    faceTimer = setTimeout(() => {
+      if (tab === "contar" && !document.hidden) react(Math.random() < 0.6 ? "abre" : "guino", 700);
+      else rest();
+    }, 6000 + Math.random() * 5000);
+  }
+}
+
+function react(id, ms) {
+  clearTimeout(faceTimer);
+  idle = false;
+  setFace(id);
+  faceTimer = setTimeout(rest, ms);
+}
+
+// Con el récord no mastica: salta directo a celebrarlo
+function eat(isNew) {
+  clearTimeout(faceTimer);
+  idle = false;
+  setFace("abre");
+  faceTimer = setTimeout(isNew ? rest : () => react("mastica", 640), 170);
+}
+
 function rain() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (calm()) return;
   const view = $("view-contar");
   for (let i = 0; i < 28; i++) {
     const g = document.createElement("i");
@@ -379,7 +467,7 @@ function renderCounter() {
   const n = L.dayTotal(state, today); // lo de todo el día, que es lo que cuenta para el récord
   const best = L.record(state, today);
   const { done } = L.meal(state, today);
-  $("day-title").textContent = L.formatDay(today, today);
+  put("day-title", L.formatDay(today, today));
 
   const hint = [];
   if (!n) hint.push("Toca para sumar una pieza");
@@ -391,20 +479,29 @@ function renderCounter() {
 
   for (const id of ["stage", "pad"]) $(id).hidden = done;
   $("ended").hidden = !done;
-  $(done ? "ended-count" : "count").textContent = now;
-  $(done ? "ended-hint" : "hint").textContent = hint.join(" · ");
+  put(done ? "ended-count" : "count", now);
+  put(done ? "ended-hint" : "hint", hint.join(" · "));
+  $("view-contar").classList.toggle("done", done);
 
   // La línea del récord está al 86 % de la pantalla
   let level = best ? (n > best ? 1 : (n / best) * 0.86) : Math.min(n / 50, 1) * 0.86;
   if (n && level < 0.02) level = 0.02;
+  if (done || level === 1) level = 1.05; // que la ola no asome por arriba
   $("fill").style.setProperty("--level", level.toFixed(4));
   $("mark").hidden = done || !best || n > best;
   $("mark-label").textContent = `Récord ${best}`;
 
-  if (!$("plate").firstChild) $("plate").innerHTML = art("pieza");
+  if (done) $("ended-maki").innerHTML = maki(best && n >= best ? "record" : "lleno", 512);
+  if (!faceTimer || idle || done || !n) rest();
   $("undo").disabled = !now;
   $("finish").disabled = !now;
   renderMesaPill();
+}
+
+// Los textos van dos veces: los de siempre y los que tapa la marea
+function put(id, text) {
+  $(id).textContent = text;
+  for (const el of document.querySelectorAll(`[data-copy="${id}"]`)) el.textContent = text;
 }
 
 function renderMesaPill() {
@@ -429,7 +526,7 @@ function renderHistory() {
   let html = `<div class="head"><h1>Historial</h1><button class="pill" data-act="add-day">Añadir día</button></div>`;
 
   if (!list.length) {
-    html += `<div class="empty"><span class="plate">${art("maki")}</span><h2>Aún no hay ningún día</h2>
+    html += `<div class="empty"><span class="plate">${maki("dormido", 512)}</span><h2>Aún no hay ningún día</h2>
       <p>Cada día que cuentes piezas aparecerá aquí con su fecha y su total.</p>
       <button class="btn main" data-act="go-contar">Empezar a contar</button></div>`;
     view.innerHTML = html;
@@ -482,12 +579,12 @@ function dayRow({ key, n, day }, best) {
   const sub = [];
   if (isRecord) sub.push("Récord");
   if (day.place) sub.push(day.place);
-  if (day.price) sub.push(`${num(day.price / n, 2)} € por pieza`);
+  if (day.price && !(isRecord && day.place)) sub.push(`${num(day.price / n, 2)} € por pieza`);
   if (!day.place && day.mesa.length > 1) sub.push(`Mesa de ${day.mesa.length}`);
   const rel = L.formatDay(key, today, { relative: true });
   const date = rel === "Hoy" || rel === "Ayer" ? `${rel}, ${L.formatDay(key, today).toLowerCase()}` : rel;
   return `<li><button class="row${isRecord ? " record" : ""}" data-act="open-day" data-key="${key}">
-    ${isRecord ? `<span class="crown">${ICON.crown}</span>` : ""}
+    ${isRecord ? `<span class="face">${mini("record", 48)}</span>` : ""}
     <span class="txt"><span class="date">${esc(date)}</span>${sub.length ? `<span class="sub">${esc(sub.join(" · "))}</span>` : ""}</span>
     <span class="n">${n}</span><i class="bar" style="width:${((n / best) * 100).toFixed(1)}%"></i></button></li>`;
 }
@@ -546,7 +643,7 @@ function roomHtml() {
         const tags = [];
         if (p.id === state.me) tags.push("tú");
         if (L.hasFinished(p, room.players)) tags.push("ha acabado");
-        return `<li class="player${first ? " first" : ""}"><span class="pos">${p.pos}º</span>
+        return `<li class="player${first ? " first" : ""}"><span class="face">${mini(first ? "record" : L.hasFinished(p, room.players) ? "dormido" : p.n ? "reposo" : "abre", 44)}<span class="pos">${p.pos}º</span></span>
           <span class="name">${esc(p.name)}${tags.length ? ` <small>(${tags.join(", ")})</small>` : ""}</span>
           ${
             mine
@@ -1091,9 +1188,8 @@ function openLastPiece() {
   function spin() {
     clearTimeout(timer);
     const winner = Math.floor(Math.random() * names.length);
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Empieza donde haga falta para que la última parada sea quien ha salido
-    const steps = calm ? 0 : 16;
+    const steps = calm() ? 0 : 16;
     let i = 0;
     btn.disabled = true;
     wheel.classList.remove("done");
@@ -1287,7 +1383,7 @@ function applyTheme() {
   if (t === "auto") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", t);
   const metas = document.querySelectorAll('meta[name="theme-color"]');
-  const [light, dark] = ["#F4F6F3", "#0E1512"];
+  const [light, dark] = ["#FFEFBE", "#10231C"];
   metas[0].content = t === "dark" ? dark : light;
   metas[1].content = t === "light" ? light : dark;
 }
@@ -1419,6 +1515,7 @@ setInterval(checkDay, 30000);
 
 $("undo").innerHTML = ICON.undo;
 $("gear").innerHTML = ICON.gear;
+$("gear-copy").innerHTML = ICON.gear;
 applyTheme();
 closeOldRoom();
 pushMe();

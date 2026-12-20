@@ -1,25 +1,28 @@
 // Tarjeta en imagen para mandar por WhatsApp, Instagram…
 
 import { total, formatDay } from "./logic.js";
-import { art } from "./art.js";
+import { maki, nombre } from "./art.js";
 
 const W = 1080;
 const H = 1350;
-const INK = "#13201B";
-const FONT = '"Gabarito", system-ui, sans-serif';
+const INK = "#17362C";
+const SALMON = "#FF7A45";
+const YEMA = "#FFC524";
+const FONT = '"Chuchi Texto", system-ui, sans-serif';
+const DISPLAY = '"Chuchi Display", "Chuchi Texto", system-ui, sans-serif';
 
-function loadArt(id) {
+function loadSvg(svg) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(art(id, 480));
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
 }
 
 // Reduce la letra hasta que quepa; si ni así, recorta
 function drawFit(ctx, text, y, size, weight) {
-  const max = W - 160;
+  const max = W - 200;
   for (; size > 30; size -= 4) {
     ctx.font = `${weight} ${size}px ${FONT}`;
     if (ctx.measureText(text).width <= max) break;
@@ -29,57 +32,67 @@ function drawFit(ctx, text, y, size, weight) {
 
 export async function makeCard({ key, today, day, isRecord }) {
   try {
-    await Promise.all([document.fonts.load('800 100px "Gabarito"'), document.fonts.load('500 40px "Gabarito"')]);
+    await Promise.all(['100px "Chuchi Display"', '500 40px "Chuchi Texto"', '700 40px "Chuchi Texto"'].map((f) => document.fonts.load(f)));
   } catch {
     /* se dibuja con la fuente del sistema */
   }
-  const img = await loadArt("pieza");
+  const [mascot, logo] = await Promise.all([
+    loadSvg(maki(isRecord ? "record" : "lleno", 560)),
+    loadSvg(nombre(INK).replace("<svg", '<svg width="1679" height="422"'))
+  ]);
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#FF7657";
+  ctx.fillStyle = SALMON;
   ctx.fillRect(0, 0, W, H);
+  // Doble filete de etiqueta
+  ctx.strokeStyle = INK;
+  for (const [m, w] of [[34, 6], [48, 2]]) {
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(m, m, W - m * 2, H - m * 2, 60 - m / 2);
+    else ctx.rect(m, m, W - m * 2, H - m * 2);
+    ctx.stroke();
+  }
   ctx.fillStyle = INK;
   ctx.textBaseline = "alphabetic";
 
-  ctx.textAlign = "left";
-  ctx.font = `700 46px ${FONT}`;
-  ctx.fillText("Chuchi", 80, 130);
+  if (logo) ctx.drawImage(logo, 92, 92, 239, 60);
   ctx.textAlign = "right";
-  ctx.font = `500 42px ${FONT}`;
-  ctx.fillText(formatDay(key, today, { year: true }), W - 80, 130);
+  ctx.font = `500 40px ${FONT}`;
+  ctx.fillText(formatDay(key, today, { year: true }), W - 92, 140);
 
   ctx.textAlign = "center";
   const n = total(day);
-  ctx.font = `800 440px ${FONT}`;
-  ctx.fillText(String(n), W / 2, 560);
-  ctx.font = `600 64px ${FONT}`;
-  ctx.fillText(n === 1 ? "pieza de sushi" : "piezas de sushi", W / 2, 655);
+  ctx.font = `400px ${DISPLAY}`;
+  ctx.fillText(String(n), W / 2, 540);
+  ctx.font = `56px ${DISPLAY}`;
+  ctx.fillText(n === 1 ? "pieza de sushi" : "piezas de sushi", W / 2, 632);
 
-  ctx.beginPath();
-  ctx.arc(W / 2, 880, 180, 0, Math.PI * 2);
-  ctx.fill();
-  if (img) ctx.drawImage(img, W / 2 - 140, 740, 280, 280);
+  if (mascot) ctx.drawImage(mascot, W / 2 - 215, 690, 430, 430);
 
   if (isRecord) {
-    ctx.font = `700 44px ${FONT}`;
-    const w = ctx.measureText("Récord").width + 72;
-    ctx.fillStyle = "#FFFFFF";
+    ctx.save();
+    ctx.translate(W / 2 + 190, 752);
+    ctx.rotate(0.14);
+    ctx.font = `50px ${DISPLAY}`;
+    const w = ctx.measureText("Récord").width + 64;
+    ctx.fillStyle = YEMA;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(W / 2 - w / 2, 1024, w, 76, 38);
-    else ctx.rect(W / 2 - w / 2, 1024, w, 76);
+    if (ctx.roundRect) ctx.roundRect(-w / 2, -44, w, 88, 22);
+    else ctx.rect(-w / 2, -44, w, 88);
     ctx.fill();
     ctx.fillStyle = INK;
-    ctx.fillText("Récord", W / 2, 1077);
+    ctx.fillText("Récord", 0, 18);
+    ctx.restore();
   }
 
-  const extra = [];
-  if (day.place) extra.push(day.place);
   const friends = day.mesa.filter((p) => !p.me).map((p) => p.name);
-  if (friends.length) extra.push(`con ${friends.slice(0, 4).join(", ")}${friends.length > 4 ? "…" : ""}`);
-  if (extra.length) drawFit(ctx, extra.join("  ·  "), 1185, 46, 500);
+  const who = friends.length ? `con ${friends.slice(0, 4).join(", ")}${friends.length > 4 ? "…" : ""}` : "";
+  if (day.place) drawFit(ctx, day.place, who ? 1194 : 1218, 44, 700);
+  if (who) drawFit(ctx, who, day.place ? 1250 : 1218, day.place ? 36 : 44, day.place ? 500 : 700);
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("no se ha podido crear la imagen");

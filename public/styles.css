@@ -1,57 +1,78 @@
-/* Chuchi: arroz, alga y salmón. El salmón solo se usa para el nivel y el récord. */
+/* Chuchi: tortilla de fondo, marea de salmón, tinta de alga y un toque de yema. */
 
 @font-face {
-  font-family: "Gabarito";
-  src: url("/fonts/gabarito.woff2") format("woff2");
+  font-family: "Chuchi Display";
+  src: url("/fonts/chuchi-display.woff2") format("woff2");
   font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chuchi Texto";
+  src: url("/fonts/chuchi-texto-500.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chuchi Texto";
+  src: url("/fonts/chuchi-texto-700.woff2") format("woff2");
+  font-weight: 600 900;
   font-display: swap;
 }
 
 :root {
   color-scheme: light;
-  --bg: #f4f6f3;
-  --surface: #ffffff;
-  --ink: #13201b;
-  --muted: #56645d;
-  --line: #dbe1da;
-  --salmon: #ff7657;
-  --on-salmon: #13201b;
-  --salmon-text: #b83a1c;
-  --plate: #13201b;
+  --bg: #ffefbe;
+  --surface: #fffaf0;
+  --ink: #17362c;
+  --muted: #5b6650;
+  --line: #ecd795;
+  --salmon: #ff7a45;
+  --on-salmon: #17362c;
+  --yema: #ffc524;
+  --main: #17362c;
+  --on-main: #fffaf0;
+  --rim: #17362c;
+  --arroz: #fffaf0;
   --danger: #b3261e;
-  --shadow: 0 -8px 40px rgb(19 32 27 / 18%);
-  --font: "Gabarito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bola: #fffaf0;
+  --shadow: 0 -8px 40px rgb(23 54 44 / 22%);
+  --font: "Chuchi Texto", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Chuchi Display", "Chuchi Texto", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0e1512;
-    --surface: #18211d;
-    --ink: #f1f5f0;
-    --muted: #a3b0a8;
-    --line: #2b3731;
-    --salmon: #a8412a;
-    --on-salmon: #ffffff;
-    --salmon-text: #ff9377;
-    --plate: #1c2722;
-    --danger: #ff8a80;
+    --bg: #10231c;
+    --surface: #1b352b;
+    --ink: #fff3d6;
+    --muted: #a9c0af;
+    --line: #2a463a;
+    --main: #ffc524;
+    --on-main: #17362c;
+    --rim: #28604c;
+    --arroz: transparent;
+    --danger: #ff9a8a;
+    --bola: #fff3d6;
     --shadow: 0 -8px 40px rgb(0 0 0 / 60%);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e1512;
-  --surface: #18211d;
-  --ink: #f1f5f0;
-  --muted: #a3b0a8;
-  --line: #2b3731;
-  --salmon: #a8412a;
-  --on-salmon: #ffffff;
-  --salmon-text: #ff9377;
-  --plate: #1c2722;
-  --danger: #ff8a80;
+  --bg: #10231c;
+  --surface: #1b352b;
+  --ink: #fff3d6;
+  --muted: #a9c0af;
+  --line: #2a463a;
+  --main: #ffc524;
+  --on-main: #17362c;
+  --rim: #28604c;
+  --arroz: transparent;
+  --danger: #ff9a8a;
+  --bola: #fff3d6;
   --shadow: 0 -8px 40px rgb(0 0 0 / 60%);
 }
 
@@ -111,6 +132,31 @@ button:disabled {
 
 svg {
   display: block;
+}
+
+h1,
+h2,
+.count,
+.btn,
+.code,
+.bigcode,
+.wheel,
+.numbers dd,
+.row .n,
+.player .n,
+.row.record .date,
+.stepper input,
+.tabs a[aria-current="page"] {
+  font-family: var(--display);
+  font-weight: 400;
+}
+
+.ar {
+  fill: var(--arroz);
+}
+
+.rim {
+  stroke: var(--rim);
 }
 
 h1,
@@ -178,26 +224,55 @@ p {
   font-weight: 500;
 }
 
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .tabs a:focus-visible {
   outline-offset: -4px;
 }
 
 .tabs a[aria-current="page"] {
   color: var(--ink);
-  font-weight: 800;
-  box-shadow: inset 0 3px 0 var(--ink);
+  box-shadow: inset 0 4px 0 var(--ink);
 }
 
 /* ---------- Contar ---------- */
 
-/* El nivel sube con cada pieza hasta la línea de tu récord */
+/* El nivel sube con cada pieza hasta la línea de tu récord. Dentro, los textos se
+ * mueven al revés que la marea: parecen quietos y cambian de color al mojarse. */
 .fill {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 2;
+  height: calc(100% + 120px); /* lo que sobra por abajo tapa el hueco cuando la ola se pasa de arriba */
   background: var(--salmon);
-  transform: scaleY(var(--level, 0));
-  transform-origin: bottom;
-  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  color: var(--on-salmon);
+  --arroz: #fffaf0;
+  pointer-events: none;
+  overflow: hidden;
+  /* La ola. Con mask, Chrome dejaba una raya mientras se movía. Cubre los 480 px de ancho máximo */
+  clip-path: path("M0 9c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8c16 0 16-8 32-8s16 8 32 8V4000H0z");
+  transform: translateY(calc((1 - var(--level, 0)) * (100% - 120px)));
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.fill-in {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 120px);
+  padding-top: env(safe-area-inset-top);
+  transform: translateY(calc((1 - var(--level, 0)) * -100%));
+  transition: inherit;
+}
+
+.fill .plate,
+.fill .pad,
+.done .fill .stage {
+  visibility: hidden;
 }
 
 .mark {
@@ -205,25 +280,31 @@ p {
   left: 0;
   right: 0;
   bottom: 86%;
+  z-index: 3;
   border-top: 2px dashed var(--ink);
-  opacity: 0.75;
   pointer-events: none;
 }
 
 .mark span {
   position: absolute;
   right: 20px;
-  top: 5px;
+  top: -15px;
+  padding: 3px 12px 4px;
+  border-radius: 9px;
+  background: var(--yema);
+  color: #17362c;
+  font-family: var(--display);
   font-size: 15px;
-  font-weight: 600;
+  transform: rotate(-4deg);
 }
 
-.view > .top,
-.view > .stage,
+/* Los textos quedan por debajo de la marea; lo que se toca, por encima */
+#plate,
 .view > .pad,
-.view > .ended {
+.view > .ended,
+.pill {
   position: relative;
-  z-index: 1;
+  z-index: 3;
 }
 
 .top {
@@ -232,18 +313,23 @@ p {
   justify-content: space-between;
   gap: 8px;
   min-height: 48px;
-  padding: 10px 12px 0 20px;
+  padding: 14px 7px 0 20px;
 }
 
 .brand {
-  font-size: 22px;
-  font-weight: 800;
   line-height: 1.1;
   white-space: nowrap;
 }
 
+.nombre {
+  width: auto;
+  height: 26px;
+}
+
 .brand span {
   display: block;
+  margin-top: 3px;
+  font-family: var(--font);
   font-size: 15px;
   font-weight: 500;
 }
@@ -291,12 +377,28 @@ p {
   border-radius: 24px;
 }
 
+/* La marea tapa el anillo de foco: se repite dentro, en el color que se lee */
+#view-contar:has(#stage:focus-visible) .fill .stage {
+  outline: 3px solid var(--on-salmon);
+  outline-offset: -6px;
+  border-radius: 24px;
+}
+
+#view-contar:has(#gear:focus-visible) #gear-copy {
+  outline: 3px solid var(--on-salmon);
+  outline-offset: 2px;
+}
+
+/* Doble anillo: uno se lee sobre el salmón y el otro sobre el fondo */
+.view > .pad :focus-visible,
+.ended :focus-visible {
+  outline-color: var(--on-salmon);
+  box-shadow: 0 0 0 7px var(--ink);
+}
+
 .count {
-  font-size: min(39vw, 21dvh, 190px);
-  line-height: 0.92;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
+  font-size: min(38vw, 20dvh, 180px);
+  line-height: 1;
 }
 
 .hint {
@@ -311,15 +413,158 @@ p {
   flex: 0 1 auto;
   display: grid;
   place-items: center;
-  width: min(44vw, 24dvh, 210px);
+  width: min(52vw, 27dvh, 240px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--plate);
 }
 
 .plate svg {
-  width: 74%;
-  height: 74%;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* El maki se hunde al pulsarlo */
+.alto {
+  transition: transform 0.1s;
+  transform-origin: 256px 490px;
+}
+
+.stage:active .alto {
+  transform: translateY(14px);
+}
+
+.cara .ojos,
+.cara .pupilas,
+.cara .boca,
+.cara .salmon,
+.cara .moflete {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Paso de una cara a otra: la nueva se funde encima de la vieja,
+   los ojos se abren, la boca se estira y el salmón se asienta */
+.capa.entra {
+  animation: aparece 0.12s 0.02s ease-out both;
+}
+
+.capa.sale {
+  animation: desaparece 0.1s ease-in both;
+  pointer-events: none;
+}
+
+/* Los ojos cambian dentro de un parpadeo: los viejos se cierran
+   y los nuevos se abren ya en su sitio, sin verse dos pares a la vez */
+.capa.entra .ojos {
+  animation: abre-ojos 0.16s 0.06s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+}
+
+.capa.sale .ojos {
+  animation: cierra-ojos 0.06s ease-in both;
+}
+
+.capa.entra .boca {
+  animation: abre-boca 0.18s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.capa.entra .salmon {
+  animation: asienta 0.22s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+/* La boca vieja se cierra en vez de disolverse */
+.capa.sale .boca,
+.capa.sale .salmon {
+  animation: encoge 0.09s ease-in both;
+}
+
+@keyframes encoge {
+  to { transform: scale(0.88, 0.45); }
+}
+
+/* Los mofletes se hinchan desde detrás del arroz */
+.capa.entra .moflete {
+  animation: hincha 0.2s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.capa.sale .moflete {
+  animation: deshincha 0.1s ease-in both;
+}
+
+@keyframes hincha {
+  from { transform: scaleX(0.8); }
+}
+
+@keyframes deshincha {
+  to { transform: scaleX(0.8); }
+}
+
+@keyframes aparece {
+  from { opacity: 0; }
+}
+
+@keyframes desaparece {
+  to { opacity: 0; }
+}
+
+@keyframes abre-ojos {
+  from { transform: scaleY(0.05); }
+}
+
+@keyframes cierra-ojos {
+  to { transform: scaleY(0.05); }
+}
+
+@keyframes abre-boca {
+  from { transform: scale(0.8, 0.55); }
+}
+
+@keyframes asienta {
+  from { transform: scale(0.92, 0.88); }
+}
+
+[data-cara="reposo"] .ojos {
+  animation: parpadeo 4.2s infinite;
+}
+
+[data-cara="reposo"] .pupilas {
+  animation: mirada 9s ease-in-out infinite;
+}
+
+/* Dos mordiscos justos, lo que dura la cara de masticar (640 ms) */
+[data-cara="mastica"] .salmon,
+[data-cara="mastica"] .capa.entra .salmon {
+  animation: masticar 0.32s ease-in-out 2;
+}
+
+[data-cara="dormido"] .alto {
+  animation: respirar 3.2s ease-in-out infinite;
+}
+
+[data-cara="record"] .alto {
+  animation: botar 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes parpadeo {
+  0%, 94%, 100% { transform: none; }
+  97% { transform: scaleY(0.08); }
+}
+
+@keyframes mirada {
+  0%, 38%, 62%, 100% { transform: none; }
+  42%, 48% { transform: translateX(-9px); }
+  52%, 58% { transform: translateX(9px); }
+}
+
+@keyframes masticar {
+  50% { transform: scale(0.9, 1.14); }
+}
+
+@keyframes respirar {
+  50% { transform: scale(1.015, 0.975); }
+}
+
+@keyframes botar {
+  to { transform: translateY(-12px); }
 }
 
 .bump .count {
@@ -354,7 +599,11 @@ p {
 
 /* Sin piezas no se puede acabar, pero el hueco no cambia */
 .pad .finish:disabled {
-  opacity: 0.25;
+  --c: var(--bg);
+  --f: var(--line);
+  opacity: 1;
+  background: var(--bg);
+  color: var(--muted);
 }
 
 .ended {
@@ -368,10 +617,30 @@ p {
   text-align: center;
 }
 
-.ended h2 {
+/* Al acabar, la marea lo llena todo */
+.ended {
+  color: var(--on-salmon);
+}
+
+.ended > :first-child {
   margin-top: auto;
-  font-size: 24px;
-  font-weight: 800;
+}
+
+.ended .plate {
+  flex: none;
+  width: min(38vw, 19dvh, 170px);
+  margin-bottom: 12px;
+}
+
+.ended h2 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.ended .count {
+  flex: none;
+  margin: 6px 0 2px;
+  font-size: min(30vw, 16dvh, 140px);
 }
 
 .ended .stack {
@@ -383,7 +652,7 @@ p {
   display: grid;
   place-items: center;
   height: 60px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
   font-size: 22px;
@@ -419,6 +688,7 @@ p {
 }
 
 @keyframes fly {
+  70% { opacity: 1; }
   to {
     transform: translate(var(--x), var(--y)) rotate(var(--r));
     opacity: 0;
@@ -436,8 +706,7 @@ p {
 }
 
 .head h1 {
-  font-size: 32px;
-  font-weight: 800;
+  font-size: 34px;
   line-height: 1.1;
 }
 
@@ -455,9 +724,7 @@ p {
 .numbers dd {
   margin: 0;
   font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
 .numbers dd.txt {
@@ -473,6 +740,8 @@ p {
 .numbers div {
   display: flex;
   flex-direction: column-reverse;
+  /* los números arriba y alineados aunque una etiqueta ocupe dos líneas */
+  justify-content: flex-end;
 }
 
 .seg {
@@ -528,7 +797,7 @@ p {
   width: 100%;
   min-height: 64px;
   padding: 10px 18px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
   text-align: left;
   overflow: hidden;
@@ -564,14 +833,31 @@ p {
 
 .row .n {
   font-size: 28px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
+/* Doble filete, como las etiquetas antiguas de las cajas de cerillas */
 .row.record {
-  min-height: 88px;
+  --f: var(--on-salmon);
+  min-height: 96px;
+  padding: 14px 20px 14px 16px;
   background: var(--salmon);
   color: var(--on-salmon);
+}
+
+:is(.row.record, .btn.main)::before,
+:is(.row.record, .btn.main)::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--f);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+:is(.row.record, .btn.main)::after {
+  inset: 7px;
+  border-width: 1px;
+  border-radius: 9px;
 }
 
 .row.record .bar {
@@ -580,7 +866,7 @@ p {
 
 .row.record .date {
   font-size: 20px;
-  font-weight: 800;
+  line-height: 1.2;
 }
 
 .row.record .sub {
@@ -589,14 +875,13 @@ p {
 }
 
 .row.record .n {
-  font-size: 48px;
-  font-weight: 800;
+  font-size: 46px;
   line-height: 1;
 }
 
-.row .crown svg {
-  width: 30px;
-  height: 30px;
+.face {
+  position: relative;
+  flex: none;
 }
 
 .empty {
@@ -606,7 +891,7 @@ p {
 
 .empty .plate {
   margin: 0 auto 20px;
-  width: 132px;
+  width: 168px;
 }
 
 .empty h2 {
@@ -615,6 +900,7 @@ p {
 }
 
 .empty p {
+  text-wrap: balance;
   max-width: 30ch;
   margin: 0 auto 20px;
   color: var(--muted);
@@ -635,7 +921,7 @@ p {
   gap: 14px;
   min-height: 68px;
   padding: 10px 18px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 2px dashed var(--line);
   color: var(--muted);
 }
@@ -672,8 +958,8 @@ p {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--yema);
+  color: #17362c;
 }
 
 .badge.done .state svg {
@@ -735,6 +1021,7 @@ p {
 }
 
 .btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -742,11 +1029,10 @@ p {
   width: 100%;
   min-height: 56px;
   padding: 0 20px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
   font-size: 18px;
-  font-weight: 700;
 }
 
 .sheet .btn {
@@ -755,8 +1041,9 @@ p {
 
 .btn.main,
 .sheet .btn.main {
-  background: var(--ink);
-  color: var(--bg);
+  --f: var(--on-main);
+  background: var(--main);
+  color: var(--on-main);
 }
 
 .btn.danger,
@@ -776,8 +1063,7 @@ p {
 
 .or {
   margin: 28px 0 12px;
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 21px;
 }
 
 .error {
@@ -796,9 +1082,8 @@ p {
 
 .ticket .code {
   font-size: 40px;
-  font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -829,7 +1114,7 @@ p {
   place-items: center;
   width: 52px;
   height: 52px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
@@ -849,7 +1134,7 @@ p {
   gap: 12px;
   min-height: 64px;
   padding: 8px 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -865,16 +1150,25 @@ p {
 }
 
 .player .pos {
-  width: 1.4em;
-  color: var(--muted);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  position: absolute;
+  right: -6px;
+  bottom: -3px;
+  min-width: 24px;
+  padding: 1px 4px 2px;
+  border-radius: 8px;
+  background: var(--yema);
+  color: #17362c;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
 }
 
 .player .name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
   line-height: 1.2;
   font-weight: 600;
 }
@@ -887,8 +1181,6 @@ p {
 
 .player .n {
   font-size: 28px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .player.first {
@@ -900,7 +1192,7 @@ p {
   display: none;
 }
 
-.player.first :is(.pos, .name small) {
+.player.first .name small {
   color: inherit;
 }
 
@@ -970,11 +1262,14 @@ p {
   margin-bottom: 16px;
 }
 
+.sheet-head .icon-btn {
+  margin-right: -14px;
+}
+
 .sheet-head h2 {
   outline: none;
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.15;
+  font-size: 22px;
+  line-height: 1.2;
 }
 
 .sheet .input {
@@ -982,6 +1277,7 @@ p {
 }
 
 .sheet p.info {
+  text-wrap: balance;
   color: var(--muted);
   margin-bottom: 16px;
 }
@@ -998,7 +1294,7 @@ p {
   display: grid;
   place-items: center;
   height: 64px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--bg);
 }
 
@@ -1006,12 +1302,10 @@ p {
   width: 100%;
   height: 84px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 16px;
   background: none;
   text-align: center;
-  font-size: 68px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  font-size: 64px;
   -webkit-user-select: text;
   user-select: text;
   -webkit-appearance: none;
@@ -1025,6 +1319,7 @@ p {
 .tagline {
   margin-bottom: 16px;
   text-align: center;
+  text-wrap: balance;
   font-weight: 600;
   min-height: 1.4em;
 }
@@ -1073,7 +1368,7 @@ p {
   height: 32px;
   margin: 0;
   border-radius: 16px;
-  background: var(--line);
+  background: color-mix(in srgb, var(--muted) 45%, var(--surface));
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
@@ -1088,7 +1383,7 @@ p {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--surface);
+  background: var(--bola);
   transition: transform 0.15s;
 }
 
@@ -1097,15 +1392,16 @@ p {
 }
 
 .setting input[type="checkbox"]:checked::after {
+  background: var(--surface);
   transform: translateX(20px);
 }
 
 .setting select {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 40px 0 14px;
   border: 2px solid var(--line);
   border-radius: 14px;
-  background: var(--bg);
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8d78' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 18px no-repeat;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -1129,7 +1425,7 @@ p {
   width: min(100%, 310px);
   margin: 0 auto 16px;
   padding: 38px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: #fff;
 }
 
@@ -1142,8 +1438,7 @@ p {
   margin-bottom: 16px;
   text-align: center;
   font-size: 44px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -1158,7 +1453,6 @@ p {
   background: var(--bg);
   text-align: center;
   font-size: 40px;
-  font-weight: 800;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -1174,7 +1468,7 @@ p {
   gap: 12px;
   margin-bottom: 20px;
   padding: 14px 6px 14px 18px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
@@ -1211,10 +1505,10 @@ p {
 
 @media (max-height: 700px) {
   .plate {
-    width: min(40vw, 19dvh);
+    width: min(42vw, 22dvh);
   }
   .count {
-    font-size: min(34vw, 15.5dvh);
+    font-size: min(32vw, 15dvh);
   }
   .pad-btn,
   .pad .finish {
@@ -1226,6 +1520,19 @@ p {
   }
   .stage {
     padding-top: 30px;
+  }
+  .ended .plate {
+    width: 15dvh;
+    margin-bottom: 8px;
+  }
+  .ended .count {
+    font-size: min(28vw, 13dvh);
+  }
+  .ended .hint {
+    margin-bottom: 12px;
+  }
+  .ended .btn {
+    min-height: 50px;
   }
 }
 
@@ -1259,9 +1566,28 @@ p {
   }
 }
 
+@media (max-height: 560px) {
+  .mark span {
+    top: 5px;
+  }
+}
+
+@media (max-height: 479px) {
+  .mark {
+    display: none;
+  }
+}
+
 @media (max-height: 430px) {
   .mark,
   #view-contar .plate {
+    display: none;
+  }
+  .ended > h2 {
+    margin-top: auto;
+  }
+  .pad .finish::before,
+  .pad .finish::after {
     display: none;
   }
   .count {
@@ -1290,6 +1616,10 @@ p {
 }
 
 @media (max-width: 350px) {
+  .btn {
+    padding: 0 12px;
+    font-size: 16px;
+  }
   .pill {
     padding: 0 10px;
     font-size: 15px;
@@ -1308,7 +1638,11 @@ p {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  [data-cara] * {
+    animation: none !important;
   }
   .grain {
     display: none;
@@ -1331,6 +1665,10 @@ html.doc body {
   user-select: text;
 }
 
+.doc main > p:first-child {
+  margin-bottom: 20px;
+}
+
 .doc h1 {
   font-size: 32px;
   margin-bottom: 16px;
@@ -1343,4 +1681,29 @@ html.doc body {
 
 .doc a {
   color: inherit;
+}
+
+@media (max-width: 359px) {
+  .numbers dt {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  .player .name {
+    font-size: 15px;
+  }
+
+  /* En móviles muy estrechos, más sitio para el nombre de cada invitado */
+  .player {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .player .mini {
+    gap: 4px;
+  }
+
+  .player .mini button {
+    width: 40px;
+  }
 }

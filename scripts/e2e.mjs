@@ -35,6 +35,28 @@ for (const [bn, bt, opt] of [["chrome", chromium, { channel: "chrome" }], ["webk
   }
   const T = async (name, f) => { const f0 = fail; try { await f(); } catch (e) { fail++; console.log("  ✗ EXC", name, e.message.split("\n").slice(0, 4).join(" | ")); } console.log(fail === f0 ? "  ✓" : "  --", name); };
 
+  await T("la mascota", async () => {
+    const { c, p } = await open({ seed: seeded({ [daysAgo(0)]: D({ pieza: 10 }), [daysAgo(3)]: D({ pieza: 12 }) }, { meal: { day: daysAgo(0), n: 10, done: false } }) });
+    const face = () => p.getAttribute("#plate", "data-cara");
+    await p.clock.install();
+    await p.reload(); await p.waitForSelector("#plate svg");
+    const seen = async (ms) => { const all = new Set(); for (let t = 0; t < ms; t += 250) { await p.clock.runFor(250); all.add(await face()); } return all; };
+    ok((await seen(13000)).size > 1, "en reposo hace gestos");
+    await p.click('[data-tab="historial"]'); await p.clock.runFor(30000);
+    await p.click('[data-tab="contar"]');
+    ok((await seen(13000)).size > 1, "sigue viva al volver de otra pestaña");
+    await p.click("#stage"); ok((await face()) === "abre", "abre la boca al tocar");
+    await p.clock.runFor(200); ok((await face()) === "mastica", "mastica");
+    await p.clock.runFor(900); ok((await face()) === "lleno", "llena cerca del récord: " + (await face()));
+    await p.click("#stage"); await p.click("#stage"); await p.clock.runFor(200);
+    ok((await face()) === "record", "récord sin masticar: " + (await face()));
+    const same = await p.evaluate(() => [...document.querySelectorAll("[data-copy]")].every((e) => e.textContent === document.getElementById(e.dataset.copy).textContent));
+    ok(same, "la copia de la marea dice lo mismo");
+    const off = await p.evaluate(() => { const a = document.getElementById("count").getBoundingClientRect(), b = document.querySelector('[data-copy="count"]').getBoundingClientRect(); return Math.abs(a.x - b.x) + Math.abs(a.width - b.width); });
+    ok(off < 1, "la copia está alineada: " + off);
+    await c.close();
+  });
+
   await T("contar, deshacer, persistir", async () => {
     const { c, p } = await open();
     ok(await p.isDisabled("#undo"), "deshacer desactivado a 0");

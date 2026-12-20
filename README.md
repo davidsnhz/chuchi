@@ -48,5 +48,5 @@ Está en Vercel, y cada vez que subo un cambio a GitHub se actualiza sola.
 
 ## Licencias de terceros
 
-- Tipografía [Gabarito](https://fonts.google.com/specimen/Gabarito) (SIL Open Font License).
+- Títulos y números en «Chuchi Display», una versión engordada y redondeada de [RocknRoll One](https://fonts.google.com/specimen/RocknRoll+One). Textos en «Chuchi Texto», la misma letra más fina y sin el redondeo extra. Con SIL Open Font License; el texto está en `public/fonts/OFL.txt`.
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT).
