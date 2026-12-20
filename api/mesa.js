@@ -1,8 +1,9 @@
 // Mesa en directo. Cada móvil manda lo que sabe de la mesa y recibe lo que saben
-// los demás. Solo se guarda nombre y número de piezas, y se borra solo a las 14 horas.
+// los demás. Solo se guarda nombre y número de piezas (y el último sorteo de la
+// última pieza), y se borra solo a las 14 horas.
 
 import { getCache } from "@vercel/functions";
-import { isCode, mergePlayers } from "../public/js/logic.js";
+import { isCode, mergePlayers, mergeDraw } from "../public/js/logic.js";
 
 const TTL = 14 * 60 * 60;
 const MAX_BODY = 16 * 1024;
@@ -15,13 +16,13 @@ const MAX_AHEAD = 60 * 60 * 1000;
 // Respaldo en memoria por si la caché de Vercel falla o va con retraso
 const memory = new Map();
 
-function remember(code, players) {
+function remember(code, players, draw) {
   memory.delete(code);
-  memory.set(code, { players, at: Date.now() });
+  memory.set(code, { players, draw, at: Date.now() });
   if (memory.size > MAX_ROOMS) memory.delete(memory.keys().next().value);
 }
 
-// Devuelve { players, at } (at = último cambio) o null
+// Devuelve { players, draw, at } (at = último cambio) o null
 function recall(code) {
   const room = memory.get(code);
   if (!room) return null;
@@ -52,14 +53,18 @@ export async function POST(request) {
   const limit = Date.now() + MAX_AHEAD;
   const capped = (p) => (p && typeof p === "object" && Number(p.v) > limit ? { ...p, v: limit } : p);
   const incoming = mergePlayers([], Array.isArray(body.players) ? body.players.slice(0, 60).map(capped) : []);
+  const incomingDraw = mergeDraw(null, capped(body.draw));
 
   const key = "mesa:" + body.code;
+  const drawKey = "sorteo:" + body.code;
   let cache = null;
   let stored = [];
+  let storedDraw = null;
   try {
     cache = getCache();
-    const value = await cache.get(key);
+    const [value, draw] = await Promise.all([cache.get(key), cache.get(drawKey)]);
     if (Array.isArray(value)) stored = value;
+    storedDraw = mergeDraw(null, draw);
   } catch (err) {
     console.error("cache get", err);
   }
@@ -68,8 +73,15 @@ export async function POST(request) {
   const mem = recall(body.code);
   const known = mergePlayers(stored, mem ? mem.players : []);
   const merged = mergePlayers(known, incoming);
-  const changed = JSON.stringify(merged) !== JSON.stringify(known);
-  if (merged.length && changed) remember(body.code, merged);
+  const knownDraw = mergeDraw(storedDraw, mem ? mem.draw : null);
+  // Cada ronda la decide el servidor: se queda el primer sorteo que llega. Uno hecho sin
+  // cobertura que llega tarde no cambia lo que ya ha visto la mesa, y solo se acepta la
+  // ronda siguiente (nadie puede saltar a una ronda enorme y bloquear «Otra vez»).
+  const next = incomingDraw && (knownDraw ? incomingDraw.n === knownDraw.n + 1 : incomingDraw.n <= 1000);
+  const draw = merged.length && next ? incomingDraw : knownDraw;
+  const drawChanged = JSON.stringify(draw) !== JSON.stringify(knownDraw);
+  const changed = JSON.stringify(merged) !== JSON.stringify(known) || drawChanged;
+  if (merged.length && changed) remember(body.code, merged, draw);
   if (cache && merged.length && JSON.stringify(merged) !== JSON.stringify(stored)) {
     // Si se recupera de memoria, solo vive lo que le quedaba
     const ttl = changed || !mem ? TTL : Math.max(1, Math.ceil(TTL - (Date.now() - mem.at) / 1000));
@@ -79,5 +91,13 @@ export async function POST(request) {
       console.error("cache set", err);
     }
   }
-  return reply(200, { players: merged });
+  if (cache && draw && JSON.stringify(draw) !== JSON.stringify(storedDraw)) {
+    const ttl = drawChanged || !mem ? TTL : Math.max(1, Math.ceil(TTL - (Date.now() - mem.at) / 1000));
+    try {
+      await cache.set(drawKey, draw, { ttl, name: "mesa" });
+    } catch (err) {
+      console.error("cache set", err);
+    }
+  }
+  return reply(200, { players: merged, draw });
 }

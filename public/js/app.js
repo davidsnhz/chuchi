@@ -50,8 +50,14 @@ function save() {
 
 const mesa = createMesa({
   getRoom: () => state.room,
+  me: () => state.me,
   isActive: () => tab === "mesa",
   onStatus(ok) {
+    // Al entrar en una mesa, el sorteo que ya hubiera es viejo: no se enseña
+    if (ok && state.room && state.room.seen === null) {
+      state.room.seen = state.room.draw ? state.room.draw.id : "";
+      save();
+    }
     if (online === ok) return;
     online = ok;
     if (tab === "mesa") renderMesa();
@@ -70,6 +76,7 @@ const mesa = createMesa({
     save();
     renderMesaPill();
     if (tab === "mesa") renderMesa();
+    checkDraw();
   }
 });
 
@@ -711,6 +718,8 @@ function enterRoom(room, choice) {
     }
   }
   state.leaving = state.leaving.filter((x) => x.code !== room.code);
+  if (!room.draw) room.draw = null;
+  if (room.seen === undefined) room.seen = null;
   state.room = room;
   joinError = "";
   online = false;
@@ -1174,42 +1183,104 @@ function openAddGuest() {
   });
 }
 
+// Sorteo de la última pieza. Se comparte por la mesa: quien lo pulsa sortea y a
+// todos los móviles les sale el mismo resultado, con la misma ruleta.
+let drawView = null;
+
 function openLastPiece() {
-  const names = state.room ? L.ranking(state.room.players).map((p) => p.name) : [];
+  const room = state.room;
+  const names = room ? L.ranking(room.players).map((p) => p.name) : [];
   if (names.length < 2) return;
-  let timer = null;
-  const dlg = openSheet(
-    "Sortear la última pieza",
-    `<p class="info">Queda una y nadie se decide: que lo elija la suerte entre los de la mesa.</p><div class="wheel" aria-live="polite"></div><div class="actions"><button class="btn main" data-act="spin">Otra vez</button></div>`,
-    { onAct: (act) => act === "spin" && spin(), onClose: () => clearTimeout(timer) }
-  );
-  const wheel = dlg.querySelector(".wheel");
-  const btn = dlg.querySelector('[data-act="spin"]');
-  function spin() {
-    clearTimeout(timer);
-    const winner = Math.floor(Math.random() * names.length);
-    // Empieza donde haga falta para que la última parada sea quien ha salido
-    const steps = calm() ? 0 : 16;
-    let i = 0;
-    btn.disabled = true;
-    wheel.classList.remove("done");
-    const step = () => {
-      const idx = (((winner - steps + i) % names.length) + names.length) % names.length;
-      wheel.textContent = names[idx];
-      if (i === steps) {
-        wheel.classList.add("done");
-        btn.disabled = false;
-        vibrate([20, 40, 60]);
-        pop(560);
-        return;
+  const draw = {
+    id: L.randomId(),
+    n: Math.max(room.draw ? room.draw.n : 0, room.top || 0) + 1,
+    v: Date.now(),
+    by: state.me,
+    who: state.settings.name,
+    names,
+    win: Math.floor(Math.random() * names.length)
+  };
+  room.draw = draw;
+  room.seen = draw.id;
+  save();
+  mesa.touch();
+  showDraw();
+}
+
+// Abre (o reutiliza) la hoja del sorteo y hace girar la ruleta hasta el sorteo de la mesa
+function showDraw() {
+  if (!drawView) {
+    let timer = null;
+    const dlg = openSheet(
+      "Sortear la última pieza",
+      `<p class="info">Queda una y nadie se decide: que lo elija la suerte entre los de la mesa.</p><div class="wheel" aria-live="polite"></div><p class="small draw-who"></p><div class="actions"><button class="btn main" data-act="spin">Otra vez</button></div>`,
+      {
+        onAct: (act) => act === "spin" && openLastPiece(),
+        onClose: () => {
+          clearTimeout(timer);
+          drawView = null;
+        }
       }
-      pop(300);
-      i++;
-      timer = setTimeout(step, 50 + i * i * 1.3);
+    );
+    const wheel = dlg.querySelector(".wheel");
+    const who = dlg.querySelector(".draw-who");
+    const btn = dlg.querySelector('[data-act="spin"]');
+    drawView = {
+      shown: "",
+      spinning: false,
+      spin() {
+        clearTimeout(timer);
+        const steps = calm() ? 0 : 16;
+        let i = 0;
+        this.spinning = true;
+        btn.disabled = true;
+        wheel.classList.remove("done");
+        who.textContent = "";
+        const step = () => {
+          // Lee el sorteo en cada paso: si llega otro de la mesa, acaba en ese
+          const d = state.room && state.room.draw;
+          if (!d) return;
+          const n = d.names.length;
+          wheel.textContent = d.names[(((d.win - steps + i) % n) + n) % n];
+          if (i === steps) {
+            this.spinning = false;
+            this.shown = d.id;
+            wheel.classList.add("done");
+            btn.disabled = false;
+            who.textContent = d.by === state.me ? "Les sale lo mismo a todos los de la mesa." : `Lo ha sorteado ${d.who || "alguien de la mesa"}.`;
+            vibrate([20, 40, 60]);
+            pop(560);
+            return;
+          }
+          pop(300);
+          i++;
+          timer = setTimeout(step, 50 + i * i * 1.3);
+        };
+        step();
+      }
     };
-    step();
   }
-  spin();
+  drawView.spin();
+}
+
+// Ha llegado un sorteo nuevo de la mesa: si es de hace poco, se enseña
+function checkDraw() {
+  const room = state.room;
+  const d = room && room.draw;
+  if (!d || room.seen === null || d.id === room.seen) return;
+  room.seen = d.id;
+  save();
+  if (drawView) {
+    // Ya está abierta: si la ruleta gira acabará sola en el nuevo; si no, otra vuelta
+    if (!drawView.spinning && drawView.shown !== d.id) drawView.spin();
+    return;
+  }
+  if (Date.now() - d.v > 5 * 60 * 1000) return;
+  if (document.querySelector("dialog[open]")) {
+    toast(`${d.who || "Alguien"} ha sorteado la última pieza: le toca a ${d.names[d.win]}.`);
+    return;
+  }
+  showDraw();
 }
 
 function openSettings() {

@@ -10,8 +10,9 @@ export class JoinError extends Error {}
 // El servidor no sabe de días: quien no ha tocado nada desde que empezó el día de
 // la mesa es de una mesa anterior con el mismo código (un enlace de ayer, por ejemplo)
 const sameDay = (day, players) => players.filter((p) => p && Number(p.v) >= dayStart(day));
+const sameDayDraw = (day, draw) => (draw && Number(draw.v) >= dayStart(day) ? draw : null);
 
-export function createMesa({ getRoom, onChange, onStatus, isActive }) {
+export function createMesa({ getRoom, onChange, onStatus, isActive, me }) {
   let timer = null;
   let running = false;
   let again = false;
@@ -31,7 +32,7 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       if (!Array.isArray(data.players)) throw new Error("respuesta no válida");
-      return data.players;
+      return data;
     } finally {
       clearTimeout(t);
     }
@@ -53,16 +54,27 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
     again = false;
     const { code } = room;
     try {
-      const players = await post({ code, players: room.players });
+      const data = await post({ code, players: room.players, draw: room.draw || undefined });
       fails = 0;
       const now = getRoom();
       if (now && now.code === code) {
-        onStatus(true);
-        const merged = mergePlayers(now.players, sameDay(now.day, players));
-        if (JSON.stringify(merged) !== JSON.stringify(now.players)) {
-          now.players = merged;
-          onChange();
+        const merged = mergePlayers(now.players, sameDay(now.day, data.players));
+        // Manda el sorteo del servidor si es de mi ronda o de una posterior
+        const srv = sameDayDraw(now.day, data.draw);
+        let draw = srv && (!now.draw || srv.n >= now.draw.n) ? srv : now.draw;
+        if (data.draw && Number.isSafeInteger(data.draw.n) && data.draw.n > (now.top || 0)) now.top = data.draw.n;
+        // El servidor tiene una ronda de otro día con el mismo código: el mío pasa a la siguiente
+        if (draw && !srv && data.draw && data.draw.n >= draw.n && draw.by === me()) {
+          draw = { ...draw, n: data.draw.n + 1 };
+          again = true;
         }
+        const changed = JSON.stringify(merged) !== JSON.stringify(now.players) || JSON.stringify(draw) !== JSON.stringify(now.draw);
+        if (changed) {
+          now.players = merged;
+          now.draw = draw;
+        }
+        onStatus(true);
+        if (changed) onChange();
       }
     } catch {
       fails++;
@@ -77,7 +89,7 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
   // Al bloquear el móvil: manda lo último aunque la página se quede parada
   function flush() {
     const room = getRoom();
-    if (room) post({ code: room.code, players: room.players }, { keepalive: true }).catch(() => {});
+    if (room) post({ code: room.code, players: room.players, draw: room.draw || undefined }, { keepalive: true }).catch(() => {});
   }
 
   return {
@@ -89,11 +101,11 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
     },
     flush,
     // Último aviso al salir de una mesa (falla si no hay cobertura)
-    send: (code, players) => post({ code, players }, { keepalive: true }),
+    send: (code, players) => post({ code, players }, { keepalive: true }).then((data) => data.players),
     async find(code) {
       let players;
       try {
-        players = await post({ code, players: [] });
+        players = (await post({ code, players: [] })).players;
       } catch {
         throw new JoinError("No hay conexión. Prueba otra vez cuando tengas cobertura.");
       }
@@ -107,7 +119,7 @@ export function createMesa({ getRoom, onChange, onStatus, isActive }) {
 }
 
 export function newRoom(day) {
-  return { code: newCode(), day, players: [] };
+  return { code: newCode(), day, players: [], draw: null, seen: "" };
 }
 
 // Crea o actualiza una persona de la mesa. Devuelve true si algo cambia.

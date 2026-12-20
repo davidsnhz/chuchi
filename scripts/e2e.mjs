@@ -231,7 +231,10 @@ for (const [bn, bt, opt] of [["chrome", chromium, { channel: "chrome" }], ["webk
     await z.waitForTimeout(800); await Z.c.setOffline(false);
     await x.waitForFunction(() => document.querySelector(".player.first .n")?.textContent === "48", null, { timeout: 30000 });
     // ruleta
-    await x.click("text=Sortear la última pieza"); await x.waitForSelector(".wheel.done", { timeout: 12000 }); ok(["David", "Ana", "Luis <i>", "Abuela"].includes(await x.textContent(".wheel")), "ruleta"); await x.keyboard.press("Escape");
+    await x.click("text=Sortear la última pieza"); await x.waitForSelector(".wheel.done", { timeout: 12000 }); const won = await x.textContent(".wheel"); ok(["David", "Ana", "Luis <i>", "Abuela"].includes(won), "ruleta");
+    // a los demás móviles les sale la misma ruleta con el mismo ganador
+    for (const o of [a, z]) { await o.waitForSelector(".wheel.done", { timeout: 15000 }); ok((await o.textContent(".wheel")) === won, "mismo ganador en todos: " + won + " / " + (await o.textContent(".wheel"))); ok((await o.textContent(".draw-who")).startsWith("Lo ha sorteado"), "dice quién lo ha sorteado"); await o.keyboard.press("Escape"); await o.waitForSelector("dialog", { state: "detached" }); }
+    await x.keyboard.press("Escape");
     // invitar
     await a.click("text=Invitar"); ok(await a.isVisible(".qr svg"), "qr"); await a.keyboard.press("Escape"); await a.waitForSelector("dialog", { state: "detached" });
     // recargar sigue en la mesa

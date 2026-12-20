@@ -86,3 +86,40 @@ test("todo lo que guarda el service worker existe", () => {
     assert.ok(existsSync(new URL("../public" + file, import.meta.url)), path);
   }
 });
+
+const draw = (n, extra = {}) => ({ id: id(900 + n), n, v: 1000 + n, by: id(1), who: "P1", names: ["P1", "P2"], win: 0, ...extra });
+
+test("el sorteo se comparte y gana la ronda más alta", async () => {
+  await post({ code: "GGGG2", players: [player(1), player(2)], draw: draw(1) });
+  let r = await post({ code: "GGGG2", players: [] });
+  assert.equal(r.data.draw.id, draw(1).id);
+  // Otro móvil que aún no lo había visto no lo tapa con uno de la misma ronda pulsado después
+  r = await post({ code: "GGGG2", players: [], draw: draw(1, { id: id(950), v: 5000, win: 1 }) });
+  assert.equal(r.data.draw.id, draw(1).id);
+  // «Otra vez» (ronda siguiente) sí lo cambia
+  r = await post({ code: "GGGG2", players: [], draw: draw(2, { win: 1 }) });
+  assert.equal(r.data.draw.n, 2);
+  assert.equal(r.data.draw.win, 1);
+});
+
+test("un sorteo no válido o de una mesa que no existe no se guarda", async () => {
+  let r = await post({ code: "GGGG3", players: [], draw: draw(1) });
+  assert.equal(r.data.draw, null);
+  await post({ code: "GGGG4", players: [player(1), player(2)] });
+  for (const bad of [draw(1, { win: 2 }), draw(1, { names: ["solo"] }), draw(1, { id: "x" }), draw(0), "hola"]) {
+    r = await post({ code: "GGGG4", players: [], draw: bad });
+    assert.equal(r.data.draw, null);
+  }
+});
+
+test("un sorteo que llega tarde no cambia el que ya vio la mesa", async () => {
+  await post({ code: "GGGG5", players: [player(1), player(2)], draw: draw(1, { v: 5000 }) });
+  // Hecho antes pero sin cobertura: llega después y no tapa al que ya está
+  let r = await post({ code: "GGGG5", players: [], draw: draw(1, { id: id(960), v: 10, win: 1 }) });
+  assert.equal(r.data.draw.v, 5000);
+  // No se puede saltar rondas
+  r = await post({ code: "GGGG5", players: [], draw: draw(1e9, { id: id(961) }) });
+  assert.equal(r.data.draw.n, 1);
+  r = await post({ code: "GGGG5", players: [], draw: draw(2, { id: id(962) }) });
+  assert.equal(r.data.draw.n, 2);
+});

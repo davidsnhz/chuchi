@@ -133,7 +133,12 @@ function cleanDay(d) {
 
 function cleanRoom(r) {
   if (!isObj(r) || !isCode(r.code) || !isDayKey(r.day)) return null;
-  return { code: r.code, day: r.day, players: mergePlayers([], Array.isArray(r.players) ? r.players : []) };
+  const room = { code: r.code, day: r.day, players: mergePlayers([], Array.isArray(r.players) ? r.players : []) };
+  // El último sorteo de la mesa y el último que ya he visto ("" ninguno, null todavía no lo sé)
+  if ("draw" in r) room.draw = cleanDraw(r.draw);
+  if ("top" in r) room.top = clampInt(r.top, 0, 1e9);
+  if ("seen" in r) room.seen = r.seen === "" || (typeof r.seen === "string" && /^[a-f0-9]{16}$/.test(r.seen)) ? r.seen : null;
+  return room;
 }
 
 // Acepta cualquier cosa (copia vieja, archivo manipulado…) y devuelve un estado válido
@@ -442,6 +447,32 @@ export function mergePlayers(a, b) {
   return [...map.values()]
     .sort((x, y) => x.left - y.left || (x.id < y.id ? -1 : 1))
     .slice(0, MAX_PLAYERS);
+}
+
+// Sorteo de la última pieza, compartido por la mesa para que a todos les salga lo mismo.
+// { id, n (ronda), v (hora), by (quién lo pulsó), who (su nombre), names, win (índice) }
+export function cleanDraw(d) {
+  if (!isObj(d)) return null;
+  if (typeof d.id !== "string" || !/^[a-f0-9]{16}$/.test(d.id)) return null;
+  if (typeof d.by !== "string" || !/^[a-f0-9]{16}$/.test(d.by)) return null;
+  if (!Number.isSafeInteger(d.n) || d.n < 1 || d.n > 1e9) return null;
+  if (!Number.isSafeInteger(d.v) || d.v < 0 || d.v > 9e14) return null;
+  if (!Array.isArray(d.names)) return null;
+  const names = d.names.slice(0, MAX_PLAYERS).map((x) => cleanText(x, 16));
+  if (names.length < 2 || names.some((x) => !x)) return null;
+  if (!Number.isSafeInteger(d.win) || d.win < 0 || d.win >= names.length) return null;
+  return { id: d.id, n: d.n, v: d.v, by: d.by, who: cleanText(d.who, 16), names, win: d.win };
+}
+
+// Gana la ronda más alta. Si dos lo pulsan a la vez (misma ronda), gana quien lo pulsó
+// antes. Da igual el orden en que lleguen: todos los móviles acaban con el mismo.
+export function mergeDraw(a, b) {
+  a = cleanDraw(a);
+  b = cleanDraw(b);
+  if (!a || !b) return a || b;
+  if (a.n !== b.n) return a.n > b.n ? a : b;
+  if (a.v !== b.v) return a.v < b.v ? a : b;
+  return a.id <= b.id ? a : b;
 }
 
 export function ranking(players) {

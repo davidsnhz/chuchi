@@ -369,3 +369,16 @@ test("deshacer no pasa de lo que lleva la comida", () => {
   assert.equal(L.dayTotal(s, D), 8);
   assert.equal(L.undo(s, D), 0);
 });
+
+test("el sorteo de la mesa sale igual llegue en el orden que llegue", async () => {
+  const { mergeDraw } = await import("../public/js/logic.js");
+  const d = (id, n, v) => ({ id: String(id).padStart(16, "0"), n, v, by: "0".repeat(16), who: "A", names: ["A", "B", "C"], win: id % 3 });
+  const all = [d(1, 1, 50), d(2, 1, 40), d(3, 2, 90), d(4, 2, 60), d(5, 2, 60)];
+  const best = all.reduce((a, b) => mergeDraw(a, b), null);
+  assert.equal(best.id, d(4, 2, 60).id); // ronda más alta, pulsado antes, y si empatan el id menor
+  for (let k = 0; k < 20; k++) {
+    const shuffled = [...all].sort(() => Math.random() - 0.5);
+    assert.deepEqual(shuffled.reduce((a, b) => mergeDraw(a, b), null), best);
+  }
+  assert.equal(mergeDraw(null, { ...d(1, 1, 1), win: 3 }), null);
+});
