@@ -1350,6 +1350,8 @@ async function install() {
     e.prompt();
     return;
   }
+  const kind = iosGuide();
+  if (kind === "safari" || kind === "app") return openGuide(kind);
   openSheet(
     "Instalar en el móvil",
     `<p class="info"><b>iPhone (Safari):</b> botón de compartir y «Añadir a pantalla de inicio».</p>
@@ -1358,21 +1360,115 @@ async function install() {
   );
 }
 
-// Safari borra los datos de webs sin instalar tras una semana sin abrirlas: avisar una vez
+const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIpad = () => /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+// Qué hay que explicar en este móvil: "safari", "app" (el navegador de dentro
+// de Instagram, TikTok…, que no puede instalarla) o "" (nada que explicar)
+function iosGuide() {
+  const ua = navigator.userAgent;
+  if (!(/iPhone|iPod/.test(ua) || isIpad()) || installed()) return "";
+  if (/Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Bytedance|Snapchat|LinkedInApp/i.test(ua)) return "app";
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)) return "";
+  return /Safari\//.test(ua) ? "safari" : "app";
+}
+
+// La guía con dibujos para añadirla a la pantalla de inicio, con una flecha
+// que señala el botón de Safari que hay que tocar
+function openGuide(kind) {
+  // Los iconos que no van seguidos de su nombre llevan uno para VoiceOver
+  const g = (icon, label) => (label ? `<span class="glyph" role="img" aria-label="${label}">${icon}</span>` : `<span class="glyph">${icon}</span>`);
+  const add = `Elige ${g(ICON.add)} «Añadir a pantalla de inicio»`;
+  const ok = 'Pulsa <span class="key">Añadir</span> arriba a la derecha';
+  const version = +(navigator.userAgent.match(/Version\/(\d+)/) || [])[1] || 0;
+  let where, steps;
+  if (kind === "app") {
+    where = "arriba";
+    steps = [`Toca ${g(ICON.dots, "los tres puntos")} arriba a la derecha`, `Elige ${g(ICON.compass)} «Abrir en el navegador»`, "Ya en Safari, te explicamos cómo instalarla"];
+  } else if (isIpad()) {
+    where = "arriba";
+    steps = [`Toca ${g(ICON.share, "Compartir")} arriba a la derecha`, add, 'Pulsa <span class="key">Añadir</span>'];
+  } else if (version >= 26) {
+    where = "derecha";
+    steps = [`Toca ${g(ICON.dots, "los tres puntos")} abajo y luego ${g(ICON.share)} Compartir`, add, ok];
+  } else {
+    where = "centro";
+    steps = [`Toca ${g(ICON.share, "Compartir")} abajo, en el centro`, `Desliza y elige ${g(ICON.add)} «Añadir a pantalla de inicio»`, ok];
+  }
+  const safari = kind === "safari";
+  const title = safari ? (isIpad() ? "Instálala en tu iPad" : "Instálala en tu iPhone") : "Ábrela en Safari para instalarla";
+  const sub = safari ? "Se abre como una app, a pantalla completa, funciona sin conexión y Safari no borrará tus días." : "Desde aquí no se puede añadir a la pantalla de inicio.";
+  const note = safari && L.dayList(state).length ? '<p class="guia-nota">La app guarda sus datos aparte de Safari: antes, haz una copia en Ajustes y recupérala en la app.</p>' : "";
+  const copy = safari ? "" : '<button class="btn" data-act="copy-link">Copiar el enlace para Safari</button>';
+  const dlg = document.createElement("dialog");
+  dlg.className = `guia guia-${where}`;
+  dlg.setAttribute("aria-labelledby", "guia-titulo");
+  dlg.innerHTML = `<div class="guia-card">
+      <div class="guia-top">
+        <span class="guia-icon"><img src="/icons/icon-192.png" alt="" width="60" height="60"><small>Chuchi</small></span>
+        <div><h2 id="guia-titulo" tabindex="-1" autofocus>${title}</h2><p>${sub}</p></div>
+      </div>
+      <ol class="guia-pasos">${steps.map((p, i) => `<li><span class="num">${i + 1}</span><span>${p}</span></li>`).join("")}</ol>
+      ${note}
+      <div class="actions">${copy}<button class="btn main" data-act="close">Entendido</button></div>
+    </div>
+    <span class="guia-flecha" aria-hidden="true">${where === "arriba" ? ICON.up : ICON.down}</span>`;
+  dlg.addEventListener("click", async (e) => {
+    if (e.target === dlg) return dlg.close();
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    if (b.dataset.act === "close") dlg.close();
+    else if (b.dataset.act === "copy-link") {
+      try {
+        await navigator.clipboard.writeText(`${HOME}/`);
+        b.textContent = "Copiado. Pégalo en Safari";
+      } catch {
+        b.textContent = HOME.replace("https://", "");
+      }
+    }
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  dlg.scrollTop = 0;
+}
+
+// La primera vez que se abre en el iPhone sin instalar, explicar cómo instalarla.
+// Solo una vez: en cuanto aparece queda apuntada y ya no vuelve a salir.
 function maybeInstallHint() {
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!ios || navigator.standalone === true) return;
+  const kind = iosGuide();
+  if (!kind) return;
   try {
     if (localStorage.getItem(HINT_KEY)) return;
-    localStorage.setItem(HINT_KEY, "1");
   } catch {
     return;
   }
-  openSheet(
-    "Instálala para no perder tus récords",
-    `<p class="info">Safari borra los datos de las webs que no abres en una semana. Para guardarlos de forma segura, pulsa el botón de compartir y «Añadir a pantalla de inicio», y úsala desde ahí.</p>
-    <div class="actions"><button class="btn main" data-act="close-sheet">Entendido</button></div>`
-  );
+  setTimeout(() => {
+    if (document.querySelector("dialog[open]")) return;
+    try {
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {}
+    openGuide(kind);
+  }, 700);
+}
+
+// El botón de compartir de arriba manda el enlace de la app
+async function shareApp() {
+  const data = { title: "Chuchi", text: "Cuenta las piezas de sushi que te comes y pica a tus amigos en directo:", url: `${HOME}/` };
+  if (navigator.share) {
+    try {
+      await navigator.share(data);
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(data.url);
+    toast("Enlace copiado.");
+  } catch {
+    toast(data.url.replace("https://", ""));
+  }
 }
 
 /* ---------- Navegación ---------- */
@@ -1427,6 +1523,7 @@ const ACTIONS = {
   "new-meal": newMeal,
   "open-today": () => openDay(today),
   settings: openSettings,
+  "share-app": shareApp,
   "go-mesa": () => go("mesa"),
   "go-contar": () => go("contar"),
   "add-day": openAddDay,
@@ -1516,6 +1613,8 @@ setInterval(checkDay, 30000);
 $("undo").innerHTML = ICON.undo;
 $("gear").innerHTML = ICON.gear;
 $("gear-copy").innerHTML = ICON.gear;
+$("share-app").innerHTML = ICON.share;
+$("share-copy").innerHTML = ICON.share;
 applyTheme();
 closeOldRoom();
 pushMe();

@@ -384,7 +384,8 @@ p {
   border-radius: 24px;
 }
 
-#view-contar:has(#gear:focus-visible) #gear-copy {
+#view-contar:has(#gear:focus-visible) #gear-copy,
+#view-contar:has(#share-app:focus-visible) #share-copy {
   outline: 3px solid var(--on-salmon);
   outline-offset: 2px;
 }
@@ -1683,7 +1684,214 @@ html.doc body {
   color: inherit;
 }
 
+/* ---------- Guía para instalarla en el iPhone ---------- */
+
+.guia {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 460px;
+  max-height: 100dvh;
+  margin: 0 auto;
+  padding: 0 10px calc(58px + env(safe-area-inset-bottom));
+  border: 0;
+  background: none;
+  color: var(--ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.guia.guia-arriba {
+  inset: 0 0 auto;
+  padding: calc(58px + env(safe-area-inset-top)) 10px 0;
+}
+
+.guia::backdrop {
+  background: rgb(6 10 8 / 62%);
+}
+
+.guia[open] .guia-card {
+  animation: up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.guia-card {
+  padding: 20px 18px 18px;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.guia-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+/* El icono tal y como se verá en la pantalla de inicio */
+.guia-icon {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.guia-icon img {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px rgb(23 54 44 / 22%);
+}
+
+.guia h2:focus {
+  outline: none;
+}
+
+.guia h2 {
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.guia-top p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.guia-pasos {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.guia-pasos li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.guia-pasos .num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--salmon);
+  color: var(--on-salmon);
+  font-family: var(--display);
+  font-size: 16px;
+}
+
+.guia .glyph,
+.guia .key {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.guia .glyph {
+  width: 30px;
+  height: 28px;
+}
+
+.guia .glyph svg {
+  width: 18px;
+  height: 18px;
+}
+
+.guia .key {
+  padding: 0 9px;
+  height: 28px;
+  font-weight: 700;
+}
+
+.guia-nota {
+  margin: -4px 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.guia .btn {
+  background: var(--bg);
+}
+
+.guia .btn.main {
+  background: var(--main);
+}
+
+/* La flecha señala el botón de Safari que hay que tocar (respecto a la pantalla) */
+.guia-flecha {
+  position: fixed;
+  right: 22px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  color: var(--yema);
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 40%));
+  animation: flecha 1.1s ease-in-out infinite;
+}
+
+.guia-centro .guia-flecha {
+  right: calc(50% - 17px);
+}
+
+.guia-arriba .guia-flecha {
+  top: calc(12px + env(safe-area-inset-top));
+  bottom: auto;
+  animation-name: flecha-arriba;
+}
+
+.guia-flecha svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+  stroke-width: 2.6;
+}
+
+@keyframes flecha {
+  50% { transform: translateY(7px); }
+}
+
+@keyframes flecha-arriba {
+  50% { transform: translateY(-7px); }
+}
+
+/* Pantallas bajas o en horizontal: menos alto para que quepa entera */
+@media (max-height: 560px) {
+  .guia { padding-bottom: calc(50px + env(safe-area-inset-bottom)); }
+  .guia.guia-arriba { padding-top: calc(50px + env(safe-area-inset-top)); }
+  .guia-card { padding: 14px 16px 14px; }
+  .guia-top { margin-bottom: 12px; }
+  .guia-top p { display: none; }
+  .guia-icon img { width: 44px; height: 44px; border-radius: 11px; }
+  .guia-icon small { display: none; }
+  .guia-pasos { gap: 6px; margin-bottom: 12px; }
+}
+
+/* Si no cabe (mesas de muchos), la píldora se encoge y los botones no se salen */
+.top-actions .pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 359px) {
+  .top { padding-left: 14px; }
+  .top-actions { gap: 2px; }
+  .top-actions .pill { padding: 0 10px; }
+
   .numbers dt {
     font-size: 14px;
     letter-spacing: -0.01em;

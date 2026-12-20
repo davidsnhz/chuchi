@@ -28,6 +28,7 @@ for (const [bn, bt, opt] of [["chrome", chromium, { channel: "chrome" }], ["webk
     const p = await c.newPage();
     p.on("pageerror", (e) => errs.push(e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_INTERNET|network connection|could not connect|offline/i.test(m.text())) errs.push("console: " + m.text()); });
+    if (o.init) await c.addInitScript(o.init);
     if (o.seed) await c.addInitScript(([k, s]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, s); }, [KEY, o.seed]);
     await p.goto(B + (o.path || "/"));
     await p.waitForSelector("#count:not(:empty)", { state: "attached" });
@@ -54,6 +55,42 @@ for (const [bn, bt, opt] of [["chrome", chromium, { channel: "chrome" }], ["webk
     ok(same, "la copia de la marea dice lo mismo");
     const off = await p.evaluate(() => { const a = document.getElementById("count").getBoundingClientRect(), b = document.querySelector('[data-copy="count"]').getBoundingClientRect(); return Math.abs(a.x - b.x) + Math.abs(a.width - b.width); });
     ok(off < 1, "la copia está alineada: " + off);
+    await c.close();
+  });
+
+  await T("aviso para instalarla en el iPhone y compartir", async () => {
+    const UA = (v) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${v} Mobile/15E148 Safari/604.1`;
+    const guide = (p) => p.locator("dialog.guia[open]");
+    // Safari de iOS 26: sale una vez, con la flecha abajo a la derecha
+    let { c, p } = await open({ ctx: { userAgent: UA("26.0") } });
+    await guide(p).waitFor({ timeout: 4000 });
+    ok(await p.locator("dialog.guia.guia-derecha").count() === 1, "iOS 26: flecha a la derecha");
+    ok((await guide(p).textContent()).includes("Instálala en tu iPhone"), "título");
+    await p.click("dialog.guia [data-act=close]");
+    ok(await guide(p).count() === 0, "se cierra");
+    await p.reload(); await p.waitForTimeout(1200);
+    ok(await guide(p).count() === 0, "no vuelve a salir");
+    ok(await p.isVisible("#share-app") && await p.isVisible("#gear"), "compartir y ajustes arriba");
+    await c.close();
+    // Safari anterior: flecha al centro
+    ({ c, p } = await open({ ctx: { userAgent: UA("18.5") } }));
+    await guide(p).waitFor({ timeout: 4000 });
+    ok(await p.locator("dialog.guia.guia-centro").count() === 1, "iOS 18: flecha al centro");
+    await c.close();
+    // Dentro de Instagram: explica cómo abrirla en Safari
+    ({ c, p } = await open({ ctx: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22F76 Instagram 380.0.0.0" } }));
+    await guide(p).waitFor({ timeout: 4000 });
+    ok((await guide(p).textContent()).includes("Ábrela en Safari"), "Instagram: abrir en Safari");
+    await c.close();
+    // Ya instalada, o sin ser iPhone: nada
+    ({ c, p } = await open({ ctx: { userAgent: UA("26.0") }, init: () => Object.defineProperty(navigator, "standalone", { get: () => true }) }));
+    await p.waitForTimeout(1200);
+    ok(await guide(p).count() === 0, "instalada: no sale");
+    ok(await p.evaluate(() => localStorage.getItem("sushi-contador-instalar")) === null, "instalada: ni la apunta");
+    await c.close();
+    ({ c, p } = await open());
+    await p.waitForTimeout(1200);
+    ok(await guide(p).count() === 0, "sin iPhone: no sale");
     await c.close();
   });
 

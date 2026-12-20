@@ -2,7 +2,7 @@
  * Acordarse de subir la versión cuando cambie algún archivo.
  */
 
-const CACHE = "chuchi-v7";
+const CACHE = "chuchi-v8";
 
 const ASSETS = [
   "/",
