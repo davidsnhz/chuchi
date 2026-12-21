@@ -860,7 +860,7 @@ function openSheet(title, body, { onClose, onAct } = {}) {
     if (e.target === dlg) {
       const r = dlg.getBoundingClientRect();
       const outside = e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right;
-      if (outside && downOnBackdrop) dlg.close();
+      if (outside && downOnBackdrop && !dlg.classList.contains("fresh")) dlg.close();
       return;
     }
     const b = e.target.closest("[data-act]");
@@ -873,7 +873,10 @@ function openSheet(title, body, { onClose, onAct } = {}) {
   dlg.addEventListener("close", () => {
     const t = dlg.querySelector(".toast");
     dlg.remove();
-    if (t) document.body.appendChild(t);
+    if (t) {
+      t.style.animation = "none";
+      document.body.appendChild(t);
+    }
     if (onClose) onClose();
   });
   document.body.appendChild(dlg);
@@ -1485,7 +1488,7 @@ function openGuide(kind) {
     </div>
     <span class="guia-flecha" aria-hidden="true">${where === "arriba" ? ICON.up : ICON.down}</span>`;
   dlg.addEventListener("click", async (e) => {
-    if (e.target === dlg) return dlg.close();
+    if (e.target === dlg) return dlg.classList.contains("fresh") || dlg.close();
     const b = e.target.closest("[data-act]");
     if (!b) return;
     if (b.dataset.act === "close") dlg.close();
@@ -1502,6 +1505,8 @@ function openGuide(kind) {
   document.body.appendChild(dlg);
   dlg.showModal();
   dlg.scrollTop = 0;
+  dlg.classList.add("fresh");
+  setTimeout(() => dlg.classList.remove("fresh"), 350);
 }
 
 // La primera vez que se abre en el iPhone sin instalar, explicar cómo instalarla.
@@ -1678,6 +1683,27 @@ window.addEventListener("online", () => {
   sendLeaving();
 });
 setInterval(checkDay, 30000);
+
+/* ---------- Que no se pueda ampliar ---------- */
+
+// Es una app: con zoom se descoloca todo (la marea, los botones…). Safari del iPhone
+// no hace caso a user-scalable=no, así que se cortan aquí los gestos de pellizcar.
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener("touchmove", (e) => e.touches.length > 1 && e.preventDefault(), { passive: false });
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+// Sin menú de enlace o imagen al dejar el dedo pulsado (los campos y el código sí)
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest("input, textarea, .code, .bigcode")) e.preventDefault();
+});
+// Con el teclado abierto, que el campo que se escribe no quede tapado
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", () => {
+    const el = document.activeElement;
+    if (el && el.matches("dialog[open] input, dialog[open] select, dialog[open] textarea")) el.scrollIntoView({ block: "nearest" });
+  });
+}
 
 /* ---------- Arranque ---------- */
 

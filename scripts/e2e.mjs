@@ -94,6 +94,25 @@ for (const [bn, bt, opt] of [["chrome", chromium, { channel: "chrome" }], ["webk
     await c.close();
   });
 
+  await T("no se amplía, no se mueve de lado y el doble toque no cierra las hojas", async () => {
+    const { c, p } = await open({ vp: { width: 320, height: 568 }, seed: seeded({ [daysAgo(0)]: D({ pieza: 131076 }), [daysAgo(1)]: D({ pieza: 99999 }) }) });
+    const vp = await p.getAttribute('meta[name="viewport"]', "content");
+    ok(/user-scalable=no/.test(vp) && /maximum-scale=1/.test(vp), "viewport sin zoom");
+    ok((await p.evaluate(() => getComputedStyle(document.querySelector("#stage")).touchAction)) === "pan-x pan-y", "pellizcar cortado en CSS");
+    ok(await p.evaluate(() => document.documentElement.scrollHeight === innerHeight), "la página no se desplaza");
+    const side = () => p.evaluate(() => [...document.querySelectorAll(".view.scroll, dialog[open]")].map((e) => e.scrollWidth - e.clientWidth).filter((x) => x > 0).length);
+    await p.click('[data-tab="historial"]'); ok((await side()) === 0, "historial no se mueve de lado");
+    await p.click('[data-tab="mesa"]'); await p.fill("#mesa-name", "Maximilianoooooo"); await p.click("text=Crear mesa"); await p.waitForSelector(".ticket");
+    await p.evaluate(() => (document.querySelector(".ticket .code").textContent = "MWMWM"));
+    ok((await side()) === 0, "mesa no se mueve de lado");
+    // doble toque en ajustes: la hoja se queda abierta
+    await p.click('[data-tab="contar"]');
+    await p.click("#gear"); await p.mouse.click(...(await p.evaluate(() => { const r = document.getElementById("gear").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })));
+    await p.waitForTimeout(400);
+    ok((await p.locator("dialog[open]").count()) === 1, "doble toque en ajustes no la cierra");
+    await c.close();
+  });
+
   await T("contar, deshacer, persistir", async () => {
     const { c, p } = await open();
     ok(await p.isDisabled("#undo"), "deshacer desactivado a 0");
@@ -165,7 +184,7 @@ for (const [bn, bt, opt] of [["chrome", chromium, { channel: "chrome" }], ["webk
     await p.click('[data-act="delete"]'); await p.click('[data-act="yes"]'); await p.waitForSelector("dialog", { state: "detached" });
     ok(await p.isVisible("text=Aún no hay ningún día"), "borrado");
     // editar hoy a 0 y cerrar con toque fuera
-    await p.click('[data-tab="contar"]'); await add(p, 4); await openToday(p); await p.fill("#day-n", "0"); await p.mouse.click(195, 60); await p.waitForSelector("dialog", { state: "detached" });
+    await p.click('[data-tab="contar"]'); await add(p, 4); await openToday(p); await p.fill("#day-n", "0"); await p.waitForTimeout(400); await p.mouse.click(195, 60); await p.waitForSelector("dialog", { state: "detached" });
     ok((await cnt(p)) === "0", "hoy a 0 y cierre por fuera");
     await c.close();
   });
