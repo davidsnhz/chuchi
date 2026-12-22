@@ -1126,7 +1126,7 @@ function openAddDay() {
 function openInvite() {
   const room = state.room;
   if (!room) return;
-  const link = `${location.origin}/?mesa=${room.code}`;
+  const link = `${HOME}/?mesa=${room.code}`;
   const qr = qrcode(0, "M");
   qr.addData(link);
   qr.make();
@@ -1513,7 +1513,8 @@ function openGuide(kind) {
 // Solo una vez: en cuanto aparece queda apuntada y ya no vuelve a salir.
 function maybeInstallHint() {
   const kind = iosGuide();
-  if (!kind) return;
+  // En la dirección vieja no: se instalaría allí (en Ajustes está el botón para pasarse)
+  if (!kind || location.hostname === OLD_HOST) return;
   try {
     if (localStorage.getItem(HINT_KEY)) return;
   } catch {
@@ -1701,7 +1702,7 @@ document.addEventListener("contextmenu", (e) => {
 if (window.visualViewport) {
   visualViewport.addEventListener("resize", () => {
     const el = document.activeElement;
-    if (el && el.matches("dialog[open] input, dialog[open] select, dialog[open] textarea")) el.scrollIntoView({ block: "nearest" });
+    if (el && el.matches("input, select, textarea")) el.scrollIntoView({ block: "nearest" });
   });
 }
 

@@ -212,6 +212,7 @@ p {
 
 .view.scroll {
   display: block;
+  scroll-padding-bottom: 16px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -383,6 +384,8 @@ p {
   justify-content: center;
   padding: 24px 20px 8px;
   width: 100%;
+  /* El <button> centra solo; la copia de la marea (un <div>) tiene que hacer lo mismo */
+  text-align: center;
 }
 
 .stage:focus-visible {
@@ -459,22 +462,22 @@ p {
 /* Paso de una cara a otra: la nueva se funde encima de la vieja,
    los ojos se abren, la boca se estira y el salmón se asienta */
 .capa.entra {
-  animation: aparece 0.12s 0.02s ease-out both;
+  animation: aparece 0.12s 0.05s ease-out both;
 }
 
 .capa.sale {
-  animation: desaparece 0.1s ease-in both;
+  animation: desaparece 0.07s ease-in both;
   pointer-events: none;
 }
 
 /* Los ojos cambian dentro de un parpadeo: los viejos se cierran
    y los nuevos se abren ya en su sitio, sin verse dos pares a la vez */
 .capa.entra .ojos {
-  animation: abre-ojos 0.16s 0.06s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+  animation: abre-ojos 0.16s 0.1s cubic-bezier(0.3, 1.5, 0.6, 1) both;
 }
 
 .capa.sale .ojos {
-  animation: cierra-ojos 0.06s ease-in both;
+  animation: cierra-ojos 0.05s ease-in both;
 }
 
 .capa.entra .boca {
@@ -488,7 +491,7 @@ p {
 /* La boca vieja se cierra en vez de disolverse */
 .capa.sale .boca,
 .capa.sale .salmon {
-  animation: encoge 0.09s ease-in both;
+  animation: encoge 0.07s ease-in both;
 }
 
 @keyframes encoge {
@@ -1594,6 +1597,9 @@ p {
   .mark span {
     top: 5px;
   }
+  .toast {
+    top: calc(8px + env(safe-area-inset-top));
+  }
 }
 
 @media (max-height: 479px) {
@@ -1892,7 +1898,7 @@ html.doc body {
 }
 
 /* Pantallas bajas o en horizontal: menos alto para que quepa entera */
-@media (max-height: 560px) {
+@media (max-height: 580px) {
   .guia { padding-bottom: calc(50px + env(safe-area-inset-bottom)); }
   .guia.guia-arriba { padding-top: calc(50px + env(safe-area-inset-top)); }
   .guia-card { padding: 14px 16px 14px; }
